@@ -18,6 +18,9 @@ describe('renderReportToDocx', () => {
         { kind: 'paragraph', text: 'Plain text' },
         { kind: 'paragraph', text: 'A quote', style: 'quote' },
         { kind: 'paragraph', text: 'Meta info', style: 'meta' },
+        { kind: 'paragraph', text: 'A label', style: 'label' },
+        { kind: 'paragraph', text: 'A prompt', style: 'prompt' },
+        { kind: 'paragraph', text: 'An intro', style: 'intro' },
         { kind: 'table', headers: ['A', 'B'], rows: [['1', '2']] }
       ]
     }

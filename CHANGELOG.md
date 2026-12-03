@@ -6,6 +6,34 @@ short, user-facing version — see `DEVLOG.md` for the full narrated development
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-03
+
+### Changed
+- **The results draft is shorter and easier to follow.** Each passage appears once per section,
+  even when it carries several of the section's codes; under a theme, quotes are grouped by
+  interview, and only the first few per interview are kept ("Camille (7, 3 shown)" — 3 by default,
+  adjustable, 0 for all). Each quote gives its paragraph number (§12) to find it again, and comes
+  without surrounding context by default. Sections are numbered (1, 1.2, 1.2.1) following the
+  clusters; a parent cluster with nothing filed directly in it is a plain part title, with no
+  "nothing filed" line or prompt. The "to write" line is highlighted. By case, each interview's
+  passages are now grouped by cluster (passages coded only outside clusters come last, by code).
+  By question, an answer-note no longer repeats the section's own question. On the 500-code test
+  project, the draft by theme goes from 1,794 quotes and 362 headings to 714 and 148.
+- **Reports in French or English.** A language menu next to the file format sets the wording of
+  the exported document (headings, labels, table headers) for both the standard report and the
+  results draft; it starts in the computer's language. Your own data is exported as written.
+- **Notes in the results draft say where they come from.** Each note has its own bold label naming
+  its interview ("Analytic note — Camille") or code; a note written on a passage first shows that
+  passage with its paragraph number. Two notes no longer run together.
+- **No double numbering.** If your cluster names already carry their own numbers ([1], 1., 1.2,
+  IV., a)…), the draft does not add its own section numbers.
+- **Airier Word documents.** Paragraphs and quotes have a little space after them, and a cluster's
+  definition is set in grey italics under its heading, apart from your notes.
+
+### Fixed
+- **The Export tab could not scroll**, so on a small window the bottom of the page (the spreadsheet
+  and REFI-QDA exports, and sometimes the Export button) was out of reach.
+
 ### Added
 - **A website for people who don't know GitHub** (https://seelebrn.github.io/cadenza/), in French and
   English: one download button for the visitor's system that always offers the latest version,

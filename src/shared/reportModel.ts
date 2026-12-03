@@ -4,7 +4,12 @@
 // buildComparisonReport, in reportBuilders.ts) is written once and stays
 // pure/testable, independent of which file format the user picks.
 
-export type ReportBlockStyle = 'normal' | 'quote' | 'meta'
+// label: a short bold line introducing what follows (a case's quotes, the
+// writer's notes) without adding a heading level. prompt: a placeholder the
+// writer is meant to replace, highlighted so it can't be missed in Word.
+// intro: a short framing text under a heading (a cluster's definition), set
+// apart from the writer's notes and the quotes.
+export type ReportBlockStyle = 'normal' | 'quote' | 'meta' | 'label' | 'prompt' | 'intro'
 
 export type ReportBlock =
   | { kind: 'heading'; level: 1 | 2 | 3 | 4; text: string; color?: string }
@@ -44,6 +49,9 @@ export function renderReportToHtml(report: Report): string {
   p { margin: 0.3em 0; }
   p.quote { font-style: italic; color: #475569; margin-left: 1.2em; }
   p.meta { font-size: 12px; color: #94a3b8; margin-top: 0.8em; }
+  p.label { font-weight: 600; margin-top: 0.9em; }
+  p.prompt { background: #fef9c3; color: #713f12; padding: 4px 8px; margin: 0.9em 0 0.4em; }
+  p.intro { font-style: italic; color: #64748b; }
   table { border-collapse: collapse; margin: 0.8em 0; width: 100%; }
   th, td { border: 1px solid #cbd5e1; padding: 4px 8px; text-align: left; font-size: 13px; }
   th { background: #f1f5f9; }

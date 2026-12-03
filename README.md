@@ -59,17 +59,17 @@ need only one of them, and you can ignore everything else (`.blockmap`, `.yml`,
 
 | Your computer | File to click | Size |
 |---|---|---|
-| **Windows** 10 or 11 | `Cadenza-Setup-0.8.2.exe` | about 90 MB |
-| **Mac** with an Apple chip (M1, M2, M3, M4) | `Cadenza-0.8.2-arm64.dmg` | about 110 MB |
-| **Linux** | `Cadenza-0.8.2.AppImage` | about 130 MB |
+| **Windows** 10 or 11 | `Cadenza-Setup-0.9.0.exe` | about 90 MB |
+| **Mac** with an Apple chip (M1, M2, M3, M4) | `Cadenza-0.9.0-arm64.dmg` | about 110 MB |
+| **Linux** | `Cadenza-0.9.0.AppImage` | about 130 MB |
 
-The number in the name (0.8.2 here) is the version; yours may be higher. Your browser saves the
+The number in the name (0.9.0 here) is the version; yours may be higher. Your browser saves the
 file in your **Downloads** folder.
 
 - *Not sure which Mac you have?* Apple menu → **About This Mac**. If the line says **Chip:
   Apple M…**, the file above is the right one. If it says **Processor: Intel**, Cadenza has no
   build for that Mac yet.
-- *On Windows, can't or don't want to install?* Take `Cadenza-0.8.2.exe` (without "Setup")
+- *On Windows, can't or don't want to install?* Take `Cadenza-0.9.0.exe` (without "Setup")
   instead. It is the same app in portable form: it runs when you double-click it, with nothing
   installed, and can live on a USB stick.
 
@@ -144,18 +144,18 @@ dizaine de fichiers apparaissent. Un seul vous concerne ; ignorez tous les autre
 
 | Votre ordinateur | Fichier à cliquer | Taille |
 |---|---|---|
-| **Windows** 10 ou 11 | `Cadenza-Setup-0.8.2.exe` | environ 90 Mo |
-| **Mac** à puce Apple (M1, M2, M3, M4) | `Cadenza-0.8.2-arm64.dmg` | environ 110 Mo |
-| **Linux** | `Cadenza-0.8.2.AppImage` | environ 130 Mo |
+| **Windows** 10 ou 11 | `Cadenza-Setup-0.9.0.exe` | environ 90 Mo |
+| **Mac** à puce Apple (M1, M2, M3, M4) | `Cadenza-0.9.0-arm64.dmg` | environ 110 Mo |
+| **Linux** | `Cadenza-0.9.0.AppImage` | environ 130 Mo |
 
-Le nombre dans le nom (ici 0.8.2) est le numéro de version ; le vôtre peut être plus élevé. Le
+Le nombre dans le nom (ici 0.9.0) est le numéro de version ; le vôtre peut être plus élevé. Le
 navigateur enregistre le fichier dans votre dossier **Téléchargements**.
 
 - *Vous ne savez pas quel Mac vous avez ?* Menu Pomme → **À propos de ce Mac**. Si la ligne
   indique **Puce : Apple M…**, le fichier ci-dessus est le bon. Si elle indique **Processeur :
   Intel**, Cadenza n'existe pas encore pour ce Mac.
 - *Sous Windows, vous ne pouvez pas ou ne voulez pas installer ?* Prenez plutôt
-  `Cadenza-0.8.2.exe` (sans « Setup »). C'est la même application en version portable : elle
+  `Cadenza-0.9.0.exe` (sans « Setup »). C'est la même application en version portable : elle
   se lance d'un double-clic, sans rien installer, et peut rester sur une clé USB.
 
 **4. Installez.**
@@ -292,9 +292,13 @@ between clusters and one-click tree or radial layouts — useful for building a 
 - **Import** documents from Word (`.docx`), OpenDocument (`.odt`), plain text (`.txt`) and PDF
   (`.pdf` — born-digital, or a scan that has been OCR'd; a scan with no text layer is refused
   with a message rather than imported empty).
-- **Export** reports (codebook, notes, cross-case comparison, co-occurrence, results draft) as
-  `.docx`, `.html` or `.pdf`, any board as a PDF figure, and coded passages as an Excel table
+- **Export** reports (codebook, notes, cross-case comparison, co-occurrence) as `.docx`, `.html`
+  or `.pdf`, in French or English, any board as a PDF figure, and coded passages as an Excel table
   (`.xlsx`: one row per passage with its document, case attributes, codes, clusters and notes).
+- **Results draft** — a skeleton of your results chapter to write into, by theme, by case or by
+  question: numbered sections following your clusters, a few quotes per interview with their
+  paragraph number (the total is always given), your analytic notes kept apart, and a highlighted
+  "to write" line in each section. It never writes or summarizes anything for you.
 - **Exchange** with other QDA tools through REFI-QDA (`.qdpx`), the standard NVivo, MAXQDA,
   ATLAS.ti, QualCoder and data repositories accept: export the whole project, or open a `.qdpx`
   made elsewhere as a new project. Documents, codes, coded passages, notes, case attributes and

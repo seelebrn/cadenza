@@ -4108,3 +4108,49 @@ saying what to pick there. Asset names carry the version, so `releases/latest/do
 not be used without renaming the build outputs. Checked in headless Chrome with emulated Windows,
 Mac, Linux and phone, dark mode, the language toggle and a blocked API.
 
+### Export tab scrolling and a clearer results draft (2026-12-03)
+
+User feedback: the Export tab had no scroll bar, and the results draft was confusing. The scroll bug
+was layout: ProjectShell wraps the view in an `overflow-hidden` flex child, and ExportView's own
+`overflow-auto` div had no height, so it grew with its content and the wrapper clipped it. The view
+now fills the wrapper (`h-full overflow-y-auto`).
+
+For the draft, the user answered two short questionnaires. What was confusing: too long (everything
+dumped) and a structure hard to follow. Role kept: a skeleton to write into. Language: chosen at
+export. Quotes: grouped by interview, 3 per interview by default (adjustable), no context by
+default. By case: grouped by cluster. Parent clusters: a title plus only what is filed directly in
+them. Reading the old output on the 500-code test project showed where the length came from: a
+passage carrying a code and its sub-code (both members of the cluster) was listed twice, the by-case
+axis listed one heading per code, every section had an "Excerpts" sub-heading and a "My analytic
+notes" sub-heading, the document name followed each quote on its own line, and empty parents got
+"(nothing filed here yet)" plus a prompt.
+
+- `reportBuilders.ts`: a `DraftContext` built once per export; passages de-duplicated per section;
+  quotes grouped per case in project order under a bold `label` paragraph with "total, N shown";
+  `(§n)` from `getParagraphStartOffsets`; section numbers instead of the "—" depth markers (headings
+  stop at level 4, so past that only the number shows the nesting); by case, one level-3 heading per
+  top-level cluster and a label per cluster of its branch; codes outside every cluster (directly or
+  below a member code) under "Other coded passages". A FR/EN string table covers both reports
+  (`language` option, English by default so existing callers and tests are unchanged).
+- `reportModel.ts` / `docxRenderer.ts`: two paragraph styles, `label` (bold) and `prompt`
+  (highlighted yellow in Word, a pale yellow band in HTML/PDF).
+- Checked by rendering the three drafts of the test project to HTML and DOCX: by theme 1,794 -> 714
+  quotes, 362 -> 148 headings, a third of the size; by case 744 -> 46 headings. In the app, the Export
+  tab in a 640px-high window scrolls (956px of content in 571px) and shows the new options. 558
+  tests pass.
+
+Second pass, from a draft the user generated on an early-stage AQA project (by question): notes had
+no visible source and ran together (a note's question line looked like a stray title), cluster
+names carrying their own "[1]" read "1 « [1] … »", and the Word file was dense (Word's Normal style
+has no space between paragraphs; the definition looked like a note).
+
+- `notesBlocks`: one `label` per note, "Note — <interview>" for a note on a passage or a document,
+  "Note — <code>" for a code note, plain "Note" otherwise (and in the by-case axis, where the
+  interview is the heading); a passage-note shows its passage (with §n) before the text.
+- `useSectionNumbers`: section numbers are dropped for the whole draft when any of the walked
+  cluster names starts with its own marker (`[1]`, `(1)`, `1.`, `1)`, `1.2`, `IV.`, `a)`). "3 axes"
+  or "2024 reform" do not count.
+- New paragraph style `intro` (grey italics) for cluster definitions; DOCX paragraphs get 6pt after,
+  labels keep with the next paragraph.
+- 562 tests pass; checked on the 500-code test project rendered to DOCX then PDF.
+

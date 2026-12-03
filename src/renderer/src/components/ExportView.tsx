@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useProjectStore } from '../store/projectStore'
 import type { ReportExportFormat } from '@shared/api'
 import { buildProjectReport, buildResultsDraftReport, hasComparisonData } from '../lib/reportBuilders'
-import type { ResultsDraftAxis } from '../lib/reportBuilders'
+import type { ReportLanguage, ResultsDraftAxis } from '../lib/reportBuilders'
 import FeedbackLink from './FeedbackLink'
 import { EMPTY_PASSAGE_QUERY, queryPassages } from '@shared/retrieval'
 import { buildPassageSheet, buildQuerySheet } from '@shared/spreadsheet'
@@ -13,10 +13,27 @@ const FORMATS: { value: ReportExportFormat; label: string }[] = [
   { value: 'pdf', label: 'PDF (.pdf)' }
 ]
 
+const LANGUAGES: { value: ReportLanguage; label: string }[] = [
+  { value: 'fr', label: 'Français' },
+  { value: 'en', label: 'English' }
+]
+
 const DRAFT_AXES: { value: ResultsDraftAxis; label: string; hint: string }[] = [
-  { value: 'theme', label: 'By theme', hint: 'One section per cluster, quotes gathered from every case — Reflexive TA, IPA.' },
-  { value: 'case', label: 'By case', hint: "One section per document, keeping each case's own internal logic — Kaufmann." },
-  { value: 'question', label: 'By question', hint: 'One section per question-cluster, answer-notes in the order written — AQA.' }
+  {
+    value: 'theme',
+    label: 'By theme',
+    hint: 'One section per cluster, its quotes grouped by interview — Reflexive TA, IPA.'
+  },
+  {
+    value: 'case',
+    label: 'By case',
+    hint: "One section per document, its quotes grouped by cluster, keeping each case's own logic — Kaufmann."
+  },
+  {
+    value: 'question',
+    label: 'By question',
+    hint: 'One section per question-cluster, with its quotes and answer-notes in the order written — AQA.'
+  }
 ]
 
 type ExportMode = 'standard' | 'draft'
@@ -46,7 +63,13 @@ function ExportView(): JSX.Element | null {
   const [draftAxis, setDraftAxis] = useState<ResultsDraftAxis>('theme')
   const [draftIncludeNotes, setDraftIncludeNotes] = useState(true)
   const [draftIncludeCounts, setDraftIncludeCounts] = useState(true)
-  const [draftContextWords, setDraftContextWords] = useState(15)
+  const [draftContextWords, setDraftContextWords] = useState(0)
+  const [draftQuotesPerCase, setDraftQuotesPerCase] = useState(3)
+
+  // The exported document's own wording; the data stays as written.
+  const [language, setLanguage] = useState<ReportLanguage>(() =>
+    /^fr\b/i.test(navigator.language || '') ? 'fr' : 'en'
+  )
 
   const [format, setFormat] = useState<ReportExportFormat>('docx')
   const [status, setStatus] = useState<string | null>(null)
@@ -71,6 +94,7 @@ function ExportView(): JSX.Element | null {
       const report =
         mode === 'standard'
           ? buildProjectReport(data, {
+              language,
               includeCodes,
               includeNotes,
               includeComparison: includeComparison && comparisonAvailable,
@@ -81,9 +105,11 @@ function ExportView(): JSX.Element | null {
             })
           : buildResultsDraftReport(data, {
               axis: draftAxis,
+              language,
               includeNotes: draftIncludeNotes,
               includeCounts: draftIncludeCounts,
-              contextWords: Math.max(0, draftContextWords)
+              contextWords: Math.max(0, draftContextWords),
+              quotesPerCase: Math.max(0, draftQuotesPerCase)
             })
       const savedPath = await window.api.export.report(report, format, data.name)
       setStatus(savedPath ? `Exported to ${savedPath}` : null)
@@ -95,12 +121,13 @@ function ExportView(): JSX.Element | null {
   }
 
   return (
-    <div className="mx-auto max-w-xl overflow-auto p-6">
+    <div className="h-full overflow-y-auto">
+    <div className="mx-auto max-w-xl p-6">
       <h2 className="mb-1 text-lg font-semibold text-slate-800">Export a report</h2>
       <p className="mb-4 text-sm text-slate-500">
         {mode === 'standard'
           ? 'Pick what to include — everything checked below lands in one document.'
-          : "A skeleton organized around one axis, not a finished analysis — quotes and your own notes, kept visually apart, with space left for the interpretation only you can write."}
+          : 'A skeleton to write into, organized around one axis: a few quotes per interview with their paragraph number, your own notes kept apart, and a highlighted spot for the interpretation only you can write.'}
       </p>
 
       <div className="mb-4 flex gap-1 rounded border border-slate-200 bg-slate-50 p-1 text-sm">
@@ -156,6 +183,17 @@ function ExportView(): JSX.Element | null {
               />
               Show a plain excerpt/case count per section
             </label>
+            <label className="mt-2.5 flex items-center gap-2 text-sm">
+              Quotes per interview in each section:
+              <input
+                type="number"
+                min={0}
+                className="w-16 rounded border border-slate-300 px-1.5 py-0.5"
+                value={draftQuotesPerCase}
+                onChange={(e) => setDraftQuotesPerCase(Number(e.target.value))}
+              />
+              <span className="text-xs text-slate-400">(0 = all; the total is always shown)</span>
+            </label>
             <label className="mt-1.5 flex items-center gap-2 text-xs text-slate-500">
               Words of surrounding context per quote:
               <input
@@ -165,6 +203,7 @@ function ExportView(): JSX.Element | null {
                 value={draftContextWords}
                 onChange={(e) => setDraftContextWords(Number(e.target.value))}
               />
+              <span className="text-slate-400">(0 = just the quote)</span>
             </label>
           </div>
         </div>
@@ -243,9 +282,23 @@ function ExportView(): JSX.Element | null {
         </div>
       )}
 
-      <div className="mt-4 flex items-center gap-3">
+      <div className="mt-4 flex flex-wrap items-center gap-3">
         <select
           className="rounded border border-slate-300 px-2 py-1.5 text-sm"
+          title="Language of the document's headings and labels (your data is exported as written)"
+          aria-label="Document language"
+          value={language}
+          onChange={(e) => setLanguage(e.target.value as ReportLanguage)}
+        >
+          {LANGUAGES.map((l) => (
+            <option key={l.value} value={l.value}>
+              {l.label}
+            </option>
+          ))}
+        </select>
+        <select
+          className="rounded border border-slate-300 px-2 py-1.5 text-sm"
+          aria-label="File format"
           value={format}
           onChange={(e) => setFormat(e.target.value as ReportExportFormat)}
         >
@@ -327,6 +380,7 @@ function ExportView(): JSX.Element | null {
       <div className="mt-6">
         <FeedbackLink />
       </div>
+    </div>
     </div>
   )
 }

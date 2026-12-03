@@ -44,12 +44,18 @@ describe('renderReportToHtml', () => {
       blocks: [
         { kind: 'paragraph', text: 'quoted text', style: 'quote' },
         { kind: 'paragraph', text: 'meta text', style: 'meta' },
+        { kind: 'paragraph', text: 'label text', style: 'label' },
+        { kind: 'paragraph', text: 'prompt text', style: 'prompt' },
+        { kind: 'paragraph', text: 'intro text', style: 'intro' },
         { kind: 'paragraph', text: 'plain text' }
       ]
     }
     const html = renderReportToHtml(report)
     expect(html).toContain('<p class="quote">quoted text</p>')
     expect(html).toContain('<p class="meta">meta text</p>')
+    expect(html).toContain('<p class="label">label text</p>')
+    expect(html).toContain('<p class="prompt">prompt text</p>')
+    expect(html).toContain('<p class="intro">intro text</p>')
     expect(html).toContain('<p>plain text</p>')
   })
 

@@ -14,6 +14,11 @@ const HEADING_LEVEL_BY_BLOCK_LEVEL = {
 const QUOTE_COLOR = '475569'
 const META_COLOR = '94A3B8'
 const META_SIZE_HALF_POINTS = 18 // 9pt
+const INTRO_COLOR = '64748B'
+// Word's default "Normal" has no space between paragraphs, so a run of
+// quotes and notes read as one dense block; a little space after each
+// (in twentieths of a point: 120 = 6pt) keeps them apart.
+const PARAGRAPH_AFTER = 120
 
 function blockToDocxElement(block: ReportBlock): Paragraph | Table {
   if (block.kind === 'heading') {
@@ -27,7 +32,27 @@ function blockToDocxElement(block: ReportBlock): Paragraph | Table {
     if (block.style === 'quote') {
       return new Paragraph({
         indent: { left: 480 },
+        spacing: { after: PARAGRAPH_AFTER },
         children: [new TextRun({ text: block.text, italics: true, color: QUOTE_COLOR })]
+      })
+    }
+    if (block.style === 'label') {
+      return new Paragraph({
+        spacing: { before: 200, after: 80 },
+        keepNext: true,
+        children: [new TextRun({ text: block.text, bold: true })]
+      })
+    }
+    if (block.style === 'prompt') {
+      return new Paragraph({
+        spacing: { before: 160, after: 80 },
+        children: [new TextRun({ text: block.text, highlight: 'yellow' })]
+      })
+    }
+    if (block.style === 'intro') {
+      return new Paragraph({
+        spacing: { after: PARAGRAPH_AFTER },
+        children: [new TextRun({ text: block.text, italics: true, color: INTRO_COLOR })]
       })
     }
     if (block.style === 'meta') {
@@ -35,7 +60,7 @@ function blockToDocxElement(block: ReportBlock): Paragraph | Table {
         children: [new TextRun({ text: block.text, color: META_COLOR, size: META_SIZE_HALF_POINTS })]
       })
     }
-    return new Paragraph({ children: [new TextRun({ text: block.text })] })
+    return new Paragraph({ spacing: { after: PARAGRAPH_AFTER }, children: [new TextRun({ text: block.text })] })
   }
 
   // Table.

@@ -13,12 +13,71 @@ import type { TreeNode } from './codebookTree'
 import { buildClusterTree } from './clusterTree'
 import type { ClusterTreeNode } from './clusterTree'
 import { retrieveByCode } from '@shared/retrieval'
-import { getSurroundingWords, joinParagraphs } from '@shared/text'
+import { getParagraphStartOffsets, getSurroundingWords, joinParagraphs } from '@shared/text'
 import { getCases, getCodeCaseMatrix } from '@shared/comparison'
 import { getCodeCooccurrenceMatrix } from '@shared/cooccurrence'
 import { flattenCodeTree } from '@shared/codeTree'
 
+/** The language of the exported document's own wording (headings, notes
+ * like "no codes yet", table headers) — not of the user's data. */
+export type ReportLanguage = 'fr' | 'en'
+
+const STRINGS = {
+  en: {
+    reportTitle: 'Report',
+    frequency: 'Code frequency',
+    frequencyMeta: 'How many times each code/item was applied across the whole project.',
+    codeOrItem: 'Code / item',
+    instances: 'Instances',
+    codebook: 'Codebook',
+    notApplied: '(not yet applied to any passage)',
+    noCodes: 'No codes yet.',
+    questionPrefix: 'Q: ',
+    notesAndClusters: 'Notes & clusters',
+    noNotesHere: '(no notes filed here)',
+    noClusters: 'No clusters yet.',
+    unfiledNotes: 'Unfiled notes',
+    comparison: 'Cross-case comparison',
+    comparisonNeeds: 'Needs at least one document and one code.',
+    comparisonMeta: 'Count of coded passages per code/item (rolled up with its sub-codes), per case (document).',
+    cooccurrence: 'Code co-occurrence',
+    noCodedPassages: 'No coded passages yet.',
+    cooccurrenceMeta:
+      'How often two codes/items are applied to the same passage (overlapping selections in the same document), each rolled up with its sub-codes. The diagonal is the number of passages carrying each code.',
+    nothingSelected: 'Nothing selected to export.',
+    deletedDocument: '(deleted document)'
+  },
+  fr: {
+    reportTitle: 'Rapport',
+    frequency: 'Fréquence des codes',
+    frequencyMeta: "Nombre d'applications de chaque code ou item dans l'ensemble du projet.",
+    codeOrItem: 'Code / item',
+    instances: 'Occurrences',
+    codebook: 'Liste de codes',
+    notApplied: "(appliqué à aucun passage pour l'instant)",
+    noCodes: "Aucun code pour l'instant.",
+    questionPrefix: 'Q\u00a0: ',
+    notesAndClusters: 'Notes et clusters',
+    noNotesHere: '(aucune note classée ici)',
+    noClusters: "Aucun cluster pour l'instant.",
+    unfiledNotes: 'Notes non classées',
+    comparison: 'Comparaison entre cas',
+    comparisonNeeds: 'Il faut au moins un document et un code.',
+    comparisonMeta: 'Nombre de passages codés par code ou item (avec ses sous-codes), par cas (document).',
+    cooccurrence: 'Cooccurrence des codes',
+    noCodedPassages: "Aucun passage codé pour l'instant.",
+    cooccurrenceMeta:
+      'Nombre de fois où deux codes ou items sont appliqués au même passage (sélections qui se chevauchent dans un même document), chacun avec ses sous-codes. La diagonale donne le nombre de passages portant chaque code.',
+    nothingSelected: "Rien n'est sélectionné.",
+    deletedDocument: '(document supprimé)'
+  }
+} satisfies Record<ReportLanguage, Record<string, string>>
+
+type Strings = (typeof STRINGS)['en']
+
 export interface ProjectReportOptions {
+  /** Defaults to English. */
+  language?: ReportLanguage
   includeCodes: boolean
   includeNotes: boolean
   includeComparison: boolean
@@ -52,7 +111,7 @@ function quoteBlock(fullText: string | null, start: number, end: number, quote: 
   return { kind: 'paragraph', text: quote, style: 'quote' }
 }
 
-function buildFrequencySection(data: ProjectData): ReportBlock[] {
+function buildFrequencySection(data: ProjectData, t: Strings): ReportBlock[] {
   const counts = new Map<string, number>()
   for (const coding of data.codings) counts.set(coding.codeId, (counts.get(coding.codeId) ?? 0) + 1)
   const rows = data.codes
@@ -60,14 +119,14 @@ function buildFrequencySection(data: ProjectData): ReportBlock[] {
     .sort((a, b) => b.count - a.count)
     .map((r) => [r.name, String(r.count)])
   return [
-    { kind: 'heading', level: 2, text: 'Code frequency' },
-    { kind: 'paragraph', text: 'How many times each code/item was applied across the whole project.', style: 'meta' },
-    { kind: 'table', headers: ['Code / item', 'Instances'], rows }
+    { kind: 'heading', level: 2, text: t.frequency },
+    { kind: 'paragraph', text: t.frequencyMeta, style: 'meta' },
+    { kind: 'table', headers: [t.codeOrItem, t.instances], rows }
   ]
 }
 
-function buildCodebookSection(data: ProjectData, includeVerbatim: boolean, contextWords: number): ReportBlock[] {
-  const blocks: ReportBlock[] = [{ kind: 'heading', level: 2, text: 'Codebook' }]
+function buildCodebookSection(data: ProjectData, includeVerbatim: boolean, contextWords: number, t: Strings): ReportBlock[] {
+  const blocks: ReportBlock[] = [{ kind: 'heading', level: 2, text: t.codebook }]
   const documentById = new Map(data.documents.map((d) => [d.id, d]))
   const documentTextById = new Map(data.documents.map((d) => [d.id, joinParagraphs(d.paragraphs)]))
 
@@ -79,7 +138,7 @@ function buildCodebookSection(data: ProjectData, includeVerbatim: boolean, conte
       // own heading and its own instances right below it in the walk).
       const instances = retrieveByCode(data, node.id, { includeDescendants: false })
       if (instances.length === 0 && node.children.length === 0) {
-        blocks.push({ kind: 'paragraph', text: '(not yet applied to any passage)', style: 'meta' })
+        blocks.push({ kind: 'paragraph', text: t.notApplied, style: 'meta' })
       }
       for (const instance of instances) {
         const doc = documentById.get(instance.documentId)
@@ -99,14 +158,14 @@ function buildCodebookSection(data: ProjectData, includeVerbatim: boolean, conte
   }
 
   const tree = buildTree(data.codes)
-  if (tree.length === 0) blocks.push({ kind: 'paragraph', text: 'No codes yet.', style: 'meta' })
+  if (tree.length === 0) blocks.push({ kind: 'paragraph', text: t.noCodes, style: 'meta' })
   for (const root of tree) walk(root, 0)
   return blocks
 }
 
-function noteBodyBlocks(note: NoteRecord): ReportBlock[] {
+function noteBodyBlocks(note: NoteRecord, t: Strings): ReportBlock[] {
   const blocks: ReportBlock[] = []
-  if (note.question) blocks.push({ kind: 'paragraph', text: `Q: ${note.question}` })
+  if (note.question) blocks.push({ kind: 'paragraph', text: `${t.questionPrefix}${note.question}` })
   blocks.push({ kind: 'paragraph', text: note.answer })
   return blocks
 }
@@ -124,14 +183,14 @@ function noteVerbatimBlock(
   return quoteBlock(documentTextById.get(segment.documentId) ?? null, segment.start, segment.end, segment.text, contextWords)
 }
 
-function buildNotesSection(data: ProjectData, includeVerbatim: boolean, contextWords: number): ReportBlock[] {
-  const blocks: ReportBlock[] = [{ kind: 'heading', level: 2, text: 'Notes & clusters' }]
+function buildNotesSection(data: ProjectData, includeVerbatim: boolean, contextWords: number, t: Strings): ReportBlock[] {
+  const blocks: ReportBlock[] = [{ kind: 'heading', level: 2, text: t.notesAndClusters }]
   const noteById = new Map(data.notes.map((n) => [n.id, n]))
   const documentTextById = new Map(data.documents.map((d) => [d.id, joinParagraphs(d.paragraphs)]))
   const clusteredNoteIds = new Set(data.categories.flatMap((c) => c.noteIds))
 
   function renderNote(note: NoteRecord): void {
-    blocks.push(...noteBodyBlocks(note))
+    blocks.push(...noteBodyBlocks(note, t))
     if (includeVerbatim) {
       const quote = noteVerbatimBlock(data, note, contextWords, documentTextById)
       if (quote) blocks.push(quote)
@@ -144,32 +203,32 @@ function buildNotesSection(data: ProjectData, includeVerbatim: boolean, contextW
     if (node.definition.trim()) blocks.push({ kind: 'paragraph', text: node.definition })
     const notes = node.noteIds.map((id) => noteById.get(id)).filter((n): n is NoteRecord => Boolean(n))
     if (notes.length === 0 && node.children.length === 0) {
-      blocks.push({ kind: 'paragraph', text: '(no notes filed here)', style: 'meta' })
+      blocks.push({ kind: 'paragraph', text: t.noNotesHere, style: 'meta' })
     }
     for (const note of notes) renderNote(note)
     for (const child of node.children) walk(child, depth + 1)
   }
 
   const clusterTree = buildClusterTree(data.categories)
-  if (clusterTree.length === 0) blocks.push({ kind: 'paragraph', text: 'No clusters yet.', style: 'meta' })
+  if (clusterTree.length === 0) blocks.push({ kind: 'paragraph', text: t.noClusters, style: 'meta' })
   for (const root of clusterTree) walk(root, 0)
 
   const unfiled = data.notes.filter((n) => !clusteredNoteIds.has(n.id))
   if (unfiled.length > 0) {
-    blocks.push({ kind: 'heading', level: 3, text: 'Unfiled notes' })
+    blocks.push({ kind: 'heading', level: 3, text: t.unfiledNotes })
     for (const note of unfiled) renderNote(note)
   }
 
   return blocks
 }
 
-function buildComparisonSection(data: ProjectData): ReportBlock[] {
+function buildComparisonSection(data: ProjectData, t: Strings): ReportBlock[] {
   const cases = getCases(data)
   const flatCodes = flattenCodeTree(data.codes)
   if (cases.length === 0 || flatCodes.length === 0) {
     return [
-      { kind: 'heading', level: 2, text: 'Cross-case comparison' },
-      { kind: 'paragraph', text: 'Needs at least one document and one code.', style: 'meta' }
+      { kind: 'heading', level: 2, text: t.comparison },
+      { kind: 'paragraph', text: t.comparisonNeeds, style: 'meta' }
     ]
   }
   const cells = getCodeCaseMatrix(
@@ -178,23 +237,19 @@ function buildComparisonSection(data: ProjectData): ReportBlock[] {
     true
   )
   const cellByKey = new Map(cells.map((c) => [`${c.codeId}:${c.documentId}`, c.count]))
-  const headers = ['Code / item', ...cases.map((c) => c.documentTitle)]
+  const headers = [t.codeOrItem, ...cases.map((c) => c.documentTitle)]
   const rows = flatCodes.map(({ code, depth }) => [
     indentedName(code.name, depth),
     ...cases.map((c) => String(cellByKey.get(`${code.id}:${c.documentId}`) ?? 0))
   ])
   return [
-    { kind: 'heading', level: 2, text: 'Cross-case comparison' },
-    {
-      kind: 'paragraph',
-      text: 'Count of coded passages per code/item (rolled up with its sub-codes), per case (document).',
-      style: 'meta'
-    },
+    { kind: 'heading', level: 2, text: t.comparison },
+    { kind: 'paragraph', text: t.comparisonMeta, style: 'meta' },
     { kind: 'table', headers, rows }
   ]
 }
 
-function buildCooccurrenceSection(data: ProjectData): ReportBlock[] {
+function buildCooccurrenceSection(data: ProjectData, t: Strings): ReportBlock[] {
   const flatCodes = flattenCodeTree(data.codes)
   const cells = getCodeCooccurrenceMatrix(
     data,
@@ -208,22 +263,18 @@ function buildCooccurrenceSection(data: ProjectData): ReportBlock[] {
   const used = flatCodes.filter(({ code }) => lookup(code.id, code.id) > 0)
   if (used.length === 0) {
     return [
-      { kind: 'heading', level: 2, text: 'Code co-occurrence' },
-      { kind: 'paragraph', text: 'No coded passages yet.', style: 'meta' }
+      { kind: 'heading', level: 2, text: t.cooccurrence },
+      { kind: 'paragraph', text: t.noCodedPassages, style: 'meta' }
     ]
   }
-  const headers = ['Code / item', ...used.map(({ code }) => code.name)]
+  const headers = [t.codeOrItem, ...used.map(({ code }) => code.name)]
   const rows = used.map(({ code, depth }) => [
     indentedName(code.name, depth),
     ...used.map((other) => String(lookup(code.id, other.code.id)))
   ])
   return [
-    { kind: 'heading', level: 2, text: 'Code co-occurrence' },
-    {
-      kind: 'paragraph',
-      text: 'How often two codes/items are applied to the same passage (overlapping selections in the same document), each rolled up with its sub-codes. The diagonal is the number of passages carrying each code.',
-      style: 'meta'
-    },
+    { kind: 'heading', level: 2, text: t.cooccurrence },
+    { kind: 'paragraph', text: t.cooccurrenceMeta, style: 'meta' },
     { kind: 'table', headers, rows }
   ]
 }
@@ -234,16 +285,17 @@ function buildCooccurrenceSection(data: ProjectData): ReportBlock[] {
  * variant space all fall out of this one function and its options,
  * rather than being separate hardcoded report builders. */
 export function buildProjectReport(data: ProjectData, options: ProjectReportOptions): Report {
+  const t = STRINGS[options.language ?? 'en']
   const blocks: ReportBlock[] = []
-  if (options.includeCodes && options.includeFrequency) blocks.push(...buildFrequencySection(data))
-  if (options.includeCodes) blocks.push(...buildCodebookSection(data, options.includeVerbatim, options.contextWords))
-  if (options.includeNotes) blocks.push(...buildNotesSection(data, options.includeVerbatim, options.contextWords))
-  if (options.includeComparison) blocks.push(...buildComparisonSection(data))
-  if (options.includeCooccurrence) blocks.push(...buildCooccurrenceSection(data))
+  if (options.includeCodes && options.includeFrequency) blocks.push(...buildFrequencySection(data, t))
+  if (options.includeCodes) blocks.push(...buildCodebookSection(data, options.includeVerbatim, options.contextWords, t))
+  if (options.includeNotes) blocks.push(...buildNotesSection(data, options.includeVerbatim, options.contextWords, t))
+  if (options.includeComparison) blocks.push(...buildComparisonSection(data, t))
+  if (options.includeCooccurrence) blocks.push(...buildCooccurrenceSection(data, t))
   if (blocks.length === 0) {
-    blocks.push({ kind: 'paragraph', text: 'Nothing selected to export.', style: 'meta' })
+    blocks.push({ kind: 'paragraph', text: t.nothingSelected, style: 'meta' })
   }
-  return { title: `${data.name} — Report`, blocks }
+  return { title: `${data.name} — ${t.reportTitle}`, blocks }
 }
 
 // Also exported standalone — used by ExportView.tsx to gray out the
@@ -254,20 +306,27 @@ export function hasComparisonData(data: ProjectData): boolean {
   return data.documents.length > 0 && data.codes.length > 0
 }
 
+
 // ---------------------------------------------------------------------------
 // Results draft — a deliberately different kind of export from
 // buildProjectReport above. That one is an *inventory* (everything filed
 // under every code/cluster, for reference). This one is a *drafting aid*:
 // it reorganizes the same coded material around whichever axis the writer
 // picks — by theme, by case, or by question — as a skeleton they still have
-// to interpret and write into, not a finished analysis. Two things are
-// deliberate, not incidental:
+// to interpret and write into, not a finished analysis. Deliberate choices:
 //   - no generated prose, ever. It only rearranges what the user already
 //     wrote (quotes, their own notes) — never summarizes or paraphrases it.
 //   - raw evidence (quotes) and the writer's own analytic notes are always
-//     shown as visually separate blocks under a heading, never merged into
-//     one paragraph, so the boundary between "what the data says" and
-//     "what I think it means" stays visible on the page.
+//     separate blocks, never merged, so the boundary between "what the data
+//     says" and "what I think it means" stays visible on the page.
+//   - short enough to write into: a passage appears once per section even
+//     when it carries several of the section's codes, and only the first few
+//     quotes per case are kept (the count says how many there are).
+//   - headings follow the cluster tree (or the cases) only, numbered like a
+//     results chapter (1, 1.2, 1.2.1) so the nesting reads even past the
+//     deepest heading level; a case's quotes and the writer's notes are
+//     introduced by bold labels, not more heading levels, and a parent
+//     cluster with nothing filed directly in it is just a part title.
 // The axis is a required, explicit choice (not auto-detected from the
 // project's method) — which axis fits the analysis is itself a
 // methodological decision the app shouldn't make on the writer's behalf.
@@ -276,148 +335,309 @@ export type ResultsDraftAxis = 'theme' | 'case' | 'question'
 
 export interface ResultsDraftOptions {
   axis: ResultsDraftAxis
-  /** The writer's own analytic notes/memos, shown under their own
-   * "My analytic notes" heading, separate from the "Excerpts" heading. */
+  /** Defaults to English. */
+  language?: ReportLanguage
+  /** The writer's own analytic notes/memos, under their own label,
+   * separate from the quotes. */
   includeNotes: boolean
-  /** A plain "N excerpts · M cases" line per heading — a volume marker for
+  /** A plain "N cases · M excerpts" line per section — a volume marker for
    * spotting a thin theme, not a claim about validity or agreement. */
   includeCounts: boolean
   contextWords: number
+  /** Quotes kept per case within a section (by theme/question: per
+   * interview under a cluster; by case: per cluster within the interview).
+   * 0 keeps them all. */
+  quotesPerCase: number
 }
 
-const RESULTS_DRAFT_PROMPT: Record<ResultsDraftAxis, string> = {
-  theme: '[Interpretation to write — what does this theme contribute to the research question?]',
-  case: '[Interpretation to write — what characterizes this case?]',
-  question: '[Interpretation to write — what does this evidence suggest as an answer?]'
+const DRAFT_STRINGS = {
+  en: {
+    title: { theme: 'Results draft (by theme)', case: 'Results draft (by case)', question: 'Results draft (by question)' },
+    prompt: {
+      theme: '[To write: what does this theme contribute to the research question?]',
+      case: '[To write: what characterizes this case?]',
+      question: '[To write: what does this evidence suggest as an answer?]'
+    },
+    noClusters: 'No clusters yet — group codes and notes into clusters first.',
+    noQuestions: 'No question-clusters yet — an analytic question is a cluster whose kind is set to question.',
+    noDocuments: 'No documents yet.',
+    nothingFiled: '(nothing filed here yet)',
+    noPassagesInCase: '(no coded passages in this case yet)',
+    note: 'Analytic note',
+    otherPassages: 'Other coded passages',
+    cases: (n: number) => `${n} case${n === 1 ? '' : 's'}`,
+    excerpts: (n: number) => `${n} excerpt${n === 1 ? '' : 's'}`,
+    themes: (n: number) => `${n} theme${n === 1 ? '' : 's'}`,
+    shownOf: (total: number, shown: number) => (shown < total ? `${total}, ${shown} shown` : String(total)),
+    openQuote: '“',
+    closeQuote: '”'
+  },
+  fr: {
+    title: {
+      theme: 'Brouillon de résultats (par thème)',
+      case: 'Brouillon de résultats (par cas)',
+      question: 'Brouillon de résultats (par question)'
+    },
+    prompt: {
+      theme: '[À rédiger : ce que ce thème apporte à la question de recherche.]',
+      case: '[À rédiger : ce qui caractérise ce cas.]',
+      question: '[À rédiger : ce que ces éléments suggèrent comme réponse.]'
+    },
+    noClusters: "Aucun cluster pour l'instant : regroupez d'abord des codes et des notes en clusters.",
+    noQuestions:
+      "Aucun cluster-question pour l'instant : une question analytique est un cluster dont le type est « question ».",
+    noDocuments: "Aucun document pour l'instant.",
+    nothingFiled: "(rien n'est classé ici pour l'instant)",
+    noPassagesInCase: "(aucun passage codé dans ce cas pour l'instant)",
+    note: "Note d'analyse",
+    otherPassages: 'Autres passages codés',
+    cases: (n: number) => `${n} entretien${n === 1 ? '' : 's'}`,
+    excerpts: (n: number) => `${n} extrait${n === 1 ? '' : 's'}`,
+    themes: (n: number) => `${n} thème${n === 1 ? '' : 's'}`,
+    shownOf: (total: number, shown: number) =>
+      shown < total ? `${total}, dont ${shown} montré${shown === 1 ? '' : 's'}` : String(total),
+    openQuote: '« ',
+    closeQuote: ' »'
+  }
 }
 
-const RESULTS_DRAFT_AXIS_LABEL: Record<ResultsDraftAxis, string> = {
-  theme: 'by theme',
-  case: 'by case',
-  question: 'by question'
-}
+type DraftStrings = (typeof DRAFT_STRINGS)['en']
 
 interface DraftQuote {
   documentId: string
-  documentTitle: string
   start: number
   end: number
   text: string
 }
 
-/** Every quote filed under a category, whether via a member code (rolled up
- * with that code's own sub-codes — a member code stands in for its whole
- * branch here, same reasoning as the cross-case matrix) or filed directly
- * as a raw segment, plus that category's own notes, chronological oldest
- * first (the order a questioning pass or memo trail was actually written
- * in). */
-function categoryEvidence(
-  data: ProjectData,
-  node: CategoryRecord,
+/** What the draft needs about the project, worked out once per export. */
+interface DraftContext {
+  data: ProjectData
+  options: ResultsDraftOptions
+  t: Strings
+  d: DraftStrings
   documentById: Map<string, DocumentRecord>
-): { quotes: DraftQuote[]; notes: NoteRecord[] } {
+  documentTextById: Map<string, string>
+  paragraphStartsById: Map<string, number[]>
+  /** Cases in the project's order (oldest imported first). */
+  caseOrder: string[]
+}
+
+function makeDraftContext(data: ProjectData, options: ResultsDraftOptions): DraftContext {
+  const language = options.language ?? 'en'
+  return {
+    data,
+    options,
+    t: STRINGS[language],
+    d: DRAFT_STRINGS[language],
+    documentById: new Map(data.documents.map((doc) => [doc.id, doc])),
+    documentTextById: new Map(data.documents.map((doc) => [doc.id, joinParagraphs(doc.paragraphs)])),
+    paragraphStartsById: new Map(data.documents.map((doc) => [doc.id, getParagraphStartOffsets(doc.paragraphs)])),
+    caseOrder: getCases(data).map((c) => c.documentId)
+  }
+}
+
+function documentTitle(ctx: DraftContext, documentId: string): string {
+  return ctx.documentById.get(documentId)?.title ?? ctx.t.deletedDocument
+}
+
+/** Each passage once, in reading order (case order, then position). */
+function uniqueQuotes(ctx: DraftContext, quotes: DraftQuote[]): DraftQuote[] {
+  const seen = new Set<string>()
+  const caseRank = new Map(ctx.caseOrder.map((id, i) => [id, i]))
+  return quotes
+    .filter((q) => {
+      const key = `${q.documentId}:${q.start}:${q.end}`
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+    .sort(
+      (a, b) =>
+        (caseRank.get(a.documentId) ?? Infinity) - (caseRank.get(b.documentId) ?? Infinity) ||
+        a.documentId.localeCompare(b.documentId) ||
+        a.start - b.start
+    )
+}
+
+/** "« quote » (§12)" — the paragraph number lets the writer find the
+ * passage again in the transcript. With context words, the coded part is
+ * the bracketed one. */
+function draftQuoteBlock(ctx: DraftContext, q: DraftQuote): ReportBlock {
+  const { d } = ctx
+  const fullText = ctx.documentTextById.get(q.documentId)
+  let body = q.text
+  if (ctx.options.contextWords > 0 && fullText !== undefined) {
+    const around = getSurroundingWords(fullText, q.start, q.end, ctx.options.contextWords)
+    body = [around.before && `…${around.before}`, `[${q.text}]`, around.after && `${around.after}…`].filter(Boolean).join(' ')
+  }
+  const starts = ctx.paragraphStartsById.get(q.documentId)
+  let ref = ''
+  if (starts && starts.length > 0) {
+    let index = 0
+    while (index + 1 < starts.length && starts[index + 1] <= q.start) index++
+    ref = ` (§${index + 1})`
+  }
+  return { kind: 'paragraph', text: `${d.openQuote}${body}${d.closeQuote}${ref}`, style: 'quote' }
+}
+
+/** A run of quotes under a label: "Camille (7, 3 shown)". */
+function labeledQuoteRun(ctx: DraftContext, label: string, quotes: DraftQuote[]): ReportBlock[] {
+  const cap = ctx.options.quotesPerCase
+  const shown = cap > 0 ? quotes.slice(0, cap) : quotes
+  return [
+    { kind: 'paragraph', text: `${label} (${ctx.d.shownOf(quotes.length, shown.length)})`, style: 'label' },
+    ...shown.map((q) => draftQuoteBlock(ctx, q))
+  ]
+}
+
+function groupByDocument(quotes: DraftQuote[]): Map<string, DraftQuote[]> {
+  const byDocument = new Map<string, DraftQuote[]>()
+  for (const q of quotes) {
+    const list = byDocument.get(q.documentId)
+    if (list) list.push(q)
+    else byDocument.set(q.documentId, [q])
+  }
+  return byDocument
+}
+
+/** Each of the writer's notes under its own label, which says where it
+ * comes from ("Analytic note — Camille", or the code it is attached to),
+ * then, for a note written on a passage, that passage, then the note. One
+ * label per note keeps two notes from running together, and a question
+ * line from looking like a stray title. `inCase`: the by-case axis, where
+ * the interview is already the heading. An answer-note whose question is
+ * the section's own question shows just its answer — the question is
+ * already the heading right above. */
+function notesBlocks(
+  ctx: DraftContext,
+  notes: NoteRecord[],
+  opts: { sectionQuestion?: string; inCase?: boolean } = {}
+): ReportBlock[] {
+  if (!ctx.options.includeNotes || notes.length === 0) return []
+  const { data, d } = ctx
+  const same = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase()
+  const blocks: ReportBlock[] = []
+  for (const note of notes) {
+    const at = note.attachedTo
+    let source: string | undefined
+    let passage: DraftQuote | undefined
+    if (at.kind === 'segment') {
+      const segment = data.segments.find((s) => s.id === at.segmentId)
+      if (segment) {
+        source = documentTitle(ctx, segment.documentId)
+        passage = { documentId: segment.documentId, start: segment.start, end: segment.end, text: segment.text }
+      }
+    } else if (at.kind === 'document') {
+      source = documentTitle(ctx, at.documentId)
+    } else if (at.kind === 'code') {
+      source = data.codes.find((c) => c.id === at.codeId)?.name
+    }
+    if (opts.inCase && at.kind !== 'code') source = undefined
+    blocks.push({ kind: 'paragraph', text: source ? `${d.note} — ${source}` : d.note, style: 'label' })
+    if (passage) blocks.push(draftQuoteBlock(ctx, passage))
+    if (opts.sectionQuestion && note.question && same(note.question, opts.sectionQuestion)) {
+      blocks.push({ kind: 'paragraph', text: note.answer })
+    } else {
+      blocks.push(...noteBodyBlocks(note, ctx.t))
+    }
+  }
+  return blocks
+}
+
+/** Every passage filed directly under a category — via a member code
+ * (rolled up with that code's own sub-codes: a member code stands in for
+ * its whole branch, same reasoning as the cross-case matrix) or as a raw
+ * segment — each once, plus the category's own notes, oldest first (the
+ * order a questioning pass or memo trail was actually written in). Not its
+ * sub-clusters': they get their own sections. */
+function categoryEvidence(ctx: DraftContext, node: CategoryRecord): { quotes: DraftQuote[]; notes: NoteRecord[] } {
+  const { data } = ctx
   const quotes: DraftQuote[] = []
   for (const codeId of node.codeIds) {
     for (const r of retrieveByCode(data, codeId, { includeDescendants: true })) {
-      quotes.push({
-        documentId: r.documentId,
-        documentTitle: r.documentTitle,
-        start: r.segment.start,
-        end: r.segment.end,
-        text: r.segment.text
-      })
+      quotes.push({ documentId: r.documentId, start: r.segment.start, end: r.segment.end, text: r.segment.text })
     }
   }
   const segmentById = new Map(data.segments.map((s) => [s.id, s]))
   for (const segmentId of node.segmentIds) {
     const segment = segmentById.get(segmentId)
-    if (!segment) continue
-    quotes.push({
-      documentId: segment.documentId,
-      documentTitle: documentById.get(segment.documentId)?.title ?? '(deleted document)',
-      start: segment.start,
-      end: segment.end,
-      text: segment.text
-    })
+    if (segment) quotes.push({ documentId: segment.documentId, start: segment.start, end: segment.end, text: segment.text })
   }
-  quotes.sort((a, b) => a.documentTitle.localeCompare(b.documentTitle) || a.start - b.start)
-
   const noteById = new Map(data.notes.map((n) => [n.id, n]))
   const notes = node.noteIds
     .map((id) => noteById.get(id))
     .filter((n): n is NoteRecord => Boolean(n))
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
-
-  return { quotes, notes }
+  return { quotes: uniqueQuotes(ctx, quotes), notes }
 }
 
-/** Renders one category's evidence — shared by the "by theme" and "by
- * question" axes below, which differ only in which nodes of the cluster
- * tree they walk, not in what gets shown for each one. `level` is the
- * heading level for this node itself (2-4, already clamped by the caller);
- * its "Excerpts"/"My analytic notes" sub-headings sit one level deeper,
- * clamped at 4 (docx/html headings only go that deep). */
-function renderCategoryDraftBlocks(
-  data: ProjectData,
-  node: CategoryRecord,
-  depth: number,
-  level: 2 | 3 | 4,
-  axis: ResultsDraftAxis,
-  options: ResultsDraftOptions,
-  documentById: Map<string, DocumentRecord>
+function headingLevel(depth: number): 2 | 3 | 4 {
+  return Math.min(depth + 2, 4) as 2 | 3 | 4
+}
+
+/** One cluster's section, for the "by theme" and "by question" axes, which
+ * differ only in which nodes of the cluster tree they walk. */
+// A cluster name that already starts with its own marker: "[1] …", "(2) …",
+// "1. …", "1.2 …", "3) …", "IV. …", "b) …".
+const OWN_NUMBERING = /^\s*(\[\d+\]|\(\d+\)|\d+(\.\d+)+|\d+[.)]|[IVXLC]+[.)]|[a-z]\))(\s|$)/
+
+/** Whether the draft numbers its sections: not when the writer's own
+ * cluster names already carry numbers, which would read "1 [1] …". Decided
+ * once per draft so the sections stay consistent. */
+function useSectionNumbers(names: string[]): boolean {
+  return !names.some((name) => OWN_NUMBERING.test(name))
+}
+
+function categoryDraftBlocks(
+  ctx: DraftContext,
+  node: ClusterTreeNode,
+  number: number[],
+  axis: 'theme' | 'question',
+  numbered: boolean
 ): ReportBlock[] {
-  const blocks: ReportBlock[] = []
-  const label = node.kind === 'question' ? `“${node.name}”` : node.name
-  blocks.push({ kind: 'heading', level, text: indentedName(label, depth), color: node.color })
-  if (node.definition.trim()) blocks.push({ kind: 'paragraph', text: node.definition })
+  const { d } = ctx
+  const label = node.kind === 'question' ? `${d.openQuote}${node.name}${d.closeQuote}` : node.name
+  const blocks: ReportBlock[] = [
+    {
+      kind: 'heading',
+      level: headingLevel(number.length - 1),
+      text: numbered ? `${number.join('.')} ${label}` : label,
+      color: node.color
+    }
+  ]
+  if (node.definition.trim()) blocks.push({ kind: 'paragraph', text: node.definition, style: 'intro' })
 
-  const { quotes, notes } = categoryEvidence(data, node, documentById)
-  const subLevel: 3 | 4 = level === 4 ? 4 : ((level + 1) as 3 | 4)
-
-  if (options.includeCounts) {
-    const cases = new Set(quotes.map((q) => q.documentId)).size
-    blocks.push({
-      kind: 'paragraph',
-      text: `${quotes.length} excerpt${quotes.length === 1 ? '' : 's'} · ${cases} case${cases === 1 ? '' : 's'}`,
-      style: 'meta'
-    })
+  const { quotes, notes } = categoryEvidence(ctx, node)
+  const hasOwnContent = quotes.length > 0 || (ctx.options.includeNotes && notes.length > 0)
+  if (!hasOwnContent) {
+    // A parent is just a part title; an empty leaf says so.
+    if (node.children.length === 0) blocks.push({ kind: 'paragraph', text: d.nothingFiled, style: 'meta' })
+    return blocks
   }
 
-  if (quotes.length === 0 && notes.length === 0) {
-    blocks.push({ kind: 'paragraph', text: '(nothing filed here yet)', style: 'meta' })
-  } else {
-    if (quotes.length > 0) {
-      blocks.push({ kind: 'heading', level: subLevel, text: 'Excerpts' })
-      for (const q of quotes) {
-        const fullText = documentById.get(q.documentId)
-          ? joinParagraphs(documentById.get(q.documentId)!.paragraphs)
-          : null
-        blocks.push(quoteBlock(fullText, q.start, q.end, q.text, options.contextWords))
-        blocks.push({ kind: 'paragraph', text: q.documentTitle, style: 'meta' })
-      }
-    }
-    if (options.includeNotes && notes.length > 0) {
-      blocks.push({ kind: 'heading', level: subLevel, text: 'My analytic notes' })
-      for (const note of notes) blocks.push(...noteBodyBlocks(note))
-    }
+  const byDocument = groupByDocument(quotes)
+  if (ctx.options.includeCounts && quotes.length > 0) {
+    blocks.push({ kind: 'paragraph', text: `${d.cases(byDocument.size)} · ${d.excerpts(quotes.length)}`, style: 'meta' })
   }
-
-  blocks.push({ kind: 'paragraph', text: RESULTS_DRAFT_PROMPT[axis], style: 'meta' })
+  for (const [documentId, caseQuotes] of byDocument) {
+    blocks.push(...labeledQuoteRun(ctx, documentTitle(ctx, documentId), caseQuotes))
+  }
+  blocks.push(...notesBlocks(ctx, notes, { sectionQuestion: node.kind === 'question' ? node.name : undefined }))
+  blocks.push({ kind: 'paragraph', text: d.prompt[axis], style: 'prompt' })
   return blocks
 }
 
-function buildResultsDraftByTheme(data: ProjectData, options: ResultsDraftOptions): ReportBlock[] {
-  const documentById = new Map(data.documents.map((d) => [d.id, d]))
-  const tree = buildClusterTree(data.categories)
-  if (tree.length === 0) {
-    return [{ kind: 'paragraph', text: 'No clusters yet — group codes/notes into clusters first.', style: 'meta' }]
-  }
+function buildResultsDraftByTheme(ctx: DraftContext): ReportBlock[] {
+  const tree = buildClusterTree(ctx.data.categories)
+  if (tree.length === 0) return [{ kind: 'paragraph', text: ctx.d.noClusters, style: 'meta' }]
+  const numbered = useSectionNumbers(ctx.data.categories.map((c) => c.name))
   const blocks: ReportBlock[] = []
-  function walk(node: ClusterTreeNode, depth: number): void {
-    blocks.push(...renderCategoryDraftBlocks(data, node, depth, Math.min(depth + 2, 4) as 2 | 3 | 4, 'theme', options, documentById))
-    for (const child of node.children) walk(child, depth + 1)
+  function walk(node: ClusterTreeNode, number: number[]): void {
+    blocks.push(...categoryDraftBlocks(ctx, node, number, 'theme', numbered))
+    node.children.forEach((child, i) => walk(child, [...number, i + 1]))
   }
-  for (const root of tree) walk(root, 0)
+  tree.forEach((root, i) => walk(root, [i + 1]))
   return blocks
 }
 
@@ -425,90 +645,148 @@ function buildResultsDraftByTheme(data: ProjectData, options: ResultsDraftOption
 // this walks the *whole* cluster tree (a question nested under a theme
 // still surfaces) but only renders nodes actually marked kind: 'question'
 // — a filtered view for an AQA-style question log, as opposed to the
-// inclusive "by theme" axis above.
-function buildResultsDraftByQuestion(data: ProjectData, options: ResultsDraftOptions): ReportBlock[] {
-  const documentById = new Map(data.documents.map((d) => [d.id, d]))
-  const tree = buildClusterTree(data.categories)
+// inclusive "by theme" axis above. Numbers and heading levels follow the
+// questions' nesting among themselves, not the themes around them.
+function buildResultsDraftByQuestion(ctx: DraftContext): ReportBlock[] {
+  const tree = buildClusterTree(ctx.data.categories)
+  const numbered = useSectionNumbers(ctx.data.categories.filter((c) => c.kind === 'question').map((c) => c.name))
   const blocks: ReportBlock[] = []
-  let rendered = 0
-  function walk(node: ClusterTreeNode, depth: number): void {
+  /** `prefix`: the number of the enclosing question; `counter`: how many
+   * questions have been numbered at this level so far. */
+  function walk(node: ClusterTreeNode, prefix: number[], counter: { n: number }): void {
     if (node.kind === 'question') {
-      blocks.push(
-        ...renderCategoryDraftBlocks(data, node, depth, Math.min(depth + 2, 4) as 2 | 3 | 4, 'question', options, documentById)
-      )
-      rendered++
+      counter.n++
+      const number = [...prefix, counter.n]
+      blocks.push(...categoryDraftBlocks(ctx, node, number, 'question', numbered))
+      const inner = { n: 0 }
+      for (const child of node.children) walk(child, number, inner)
+    } else {
+      for (const child of node.children) walk(child, prefix, counter)
     }
-    for (const child of node.children) walk(child, depth + 1)
   }
-  for (const root of tree) walk(root, 0)
-  if (rendered === 0) {
-    blocks.push({
-      kind: 'paragraph',
-      text: 'No question-clusters yet — an AQA-style question is a cluster whose "kind" is set to question.',
-      style: 'meta'
-    })
-  }
+  const top = { n: 0 }
+  for (const root of tree) walk(root, [], top)
+  if (blocks.length === 0) blocks.push({ kind: 'paragraph', text: ctx.d.noQuestions, style: 'meta' })
   return blocks
+}
+
+/** Every code id that sits in some cluster, directly or below a member
+ * code — a passage coded only with codes outside every cluster goes under
+ * "Other coded passages" in the by-case draft. */
+function clusteredCodeIds(data: ProjectData): Set<string> {
+  const childrenByParent = new Map<string, string[]>()
+  for (const code of data.codes) {
+    if (!code.parentId) continue
+    const list = childrenByParent.get(code.parentId)
+    if (list) list.push(code.id)
+    else childrenByParent.set(code.parentId, [code.id])
+  }
+  const result = new Set<string>()
+  const stack = data.categories.flatMap((c) => c.codeIds)
+  while (stack.length > 0) {
+    const id = stack.pop()!
+    if (result.has(id)) continue
+    result.add(id)
+    stack.push(...(childrenByParent.get(id) ?? []))
+  }
+  return result
 }
 
 // Case-first, rather than theme-first: preserves each interview's own
 // internal logic (Kaufmann-style close reading) before any cross-case
 // comparison — which is already covered separately by the cross-case
-// comparison report/view, not duplicated here.
-function buildResultsDraftByCase(data: ProjectData, options: ResultsDraftOptions): ReportBlock[] {
-  const cases = getCases(data)
-  if (cases.length === 0) {
-    return [{ kind: 'paragraph', text: 'No documents yet.', style: 'meta' }]
+// comparison report/view, not duplicated here. Within a case, passages are
+// grouped by cluster, so which themes carry this case shows at a glance.
+function buildResultsDraftByCase(ctx: DraftContext): ReportBlock[] {
+  const { data, d } = ctx
+  if (ctx.caseOrder.length === 0) return [{ kind: 'paragraph', text: d.noDocuments, style: 'meta' }]
+
+  // Per top-level cluster, each cluster of its branch with its own passages
+  // and its name below the top ("Load › Evenings"), in tree order.
+  const rootSections: Array<{
+    name: string
+    color: string
+    clusters: Array<{ label: string; quotes: DraftQuote[] }>
+  }> = []
+  for (const root of buildClusterTree(data.categories)) {
+    const clusters: Array<{ label: string; quotes: DraftQuote[] }> = []
+    const walk = (node: ClusterTreeNode, path: string[]): void => {
+      clusters.push({ label: path.length > 0 ? path.join(' › ') : node.name, quotes: categoryEvidence(ctx, node).quotes })
+      for (const child of node.children) walk(child, [...path, child.name])
+    }
+    walk(root, [])
+    rootSections.push({ name: root.name, color: root.color, clusters })
   }
+
+  const inClusters = clusteredCodeIds(data)
+  const segmentById = new Map(data.segments.map((s) => [s.id, s]))
   const flatCodes = flattenCodeTree(data.codes)
+
   const blocks: ReportBlock[] = []
+  for (const documentId of ctx.caseOrder) {
+    const caseBlocks: ReportBlock[] = []
+    const shownPassages = new Set<string>()
+    let excerptCount = 0
+    let themeCount = 0
 
-  for (const kase of cases) {
-    blocks.push({ kind: 'heading', level: 2, text: kase.documentTitle })
-    const doc = data.documents.find((d) => d.id === kase.documentId)
-    const fullText = doc ? joinParagraphs(doc.paragraphs) : null
-
-    const codeBlocks: ReportBlock[] = []
-    let totalExcerpts = 0
-    for (const { code, depth } of flatCodes) {
-      const instances = retrieveByCode(data, code.id, { includeDescendants: false }).filter(
-        (r) => r.documentId === kase.documentId
-      )
-      if (instances.length === 0) continue
-      totalExcerpts += instances.length
-      codeBlocks.push({ kind: 'heading', level: 3, text: indentedName(code.name, depth), color: code.color })
-      for (const instance of instances) {
-        codeBlocks.push(
-          quoteBlock(fullText, instance.segment.start, instance.segment.end, instance.segment.text, options.contextWords)
-        )
+    for (const section of rootSections) {
+      const sectionBlocks: ReportBlock[] = []
+      for (const cluster of section.clusters) {
+        const quotes = cluster.quotes.filter((q) => q.documentId === documentId)
+        if (quotes.length === 0) continue
+        themeCount++
+        for (const q of quotes) {
+          const key = `${q.start}:${q.end}`
+          if (!shownPassages.has(key)) excerptCount++
+          shownPassages.add(key)
+        }
+        sectionBlocks.push(...labeledQuoteRun(ctx, cluster.label, quotes))
       }
+      if (sectionBlocks.length === 0) continue
+      caseBlocks.push({ kind: 'heading', level: 3, text: section.name, color: section.color }, ...sectionBlocks)
     }
 
-    if (options.includeCounts) {
-      blocks.push({
-        kind: 'paragraph',
-        text: `${totalExcerpts} excerpt${totalExcerpts === 1 ? '' : 's'}`,
-        style: 'meta'
+    // Passages coded only with codes outside every cluster, grouped by code.
+    const otherByCode = new Map<string, DraftQuote[]>()
+    for (const coding of data.codings) {
+      if (inClusters.has(coding.codeId)) continue
+      const segment = segmentById.get(coding.segmentId)
+      if (!segment || segment.documentId !== documentId) continue
+      if (shownPassages.has(`${segment.start}:${segment.end}`)) continue
+      const list = otherByCode.get(coding.codeId) ?? []
+      list.push({ documentId, start: segment.start, end: segment.end, text: segment.text })
+      otherByCode.set(coding.codeId, list)
+    }
+    if (otherByCode.size > 0) {
+      caseBlocks.push({ kind: 'heading', level: 3, text: d.otherPassages })
+      const otherPassages = new Set<string>()
+      for (const { code } of flatCodes) {
+        const quotes = otherByCode.get(code.id)
+        if (!quotes) continue
+        const unique = uniqueQuotes(ctx, quotes)
+        for (const q of unique) otherPassages.add(`${q.start}:${q.end}`)
+        caseBlocks.push(...labeledQuoteRun(ctx, code.name, unique))
+      }
+      excerptCount += otherPassages.size
+    }
+
+    blocks.push({ kind: 'heading', level: 2, text: documentTitle(ctx, documentId) })
+    if (ctx.options.includeCounts && excerptCount > 0) {
+      blocks.push({ kind: 'paragraph', text: `${d.excerpts(excerptCount)} · ${d.themes(themeCount)}`, style: 'meta' })
+    }
+    if (caseBlocks.length > 0) blocks.push(...caseBlocks)
+    else blocks.push({ kind: 'paragraph', text: d.noPassagesInCase, style: 'meta' })
+
+    const caseNotes = data.notes
+      .filter((n) => {
+        const at = n.attachedTo
+        if (at.kind === 'document') return at.documentId === documentId
+        if (at.kind === 'segment') return segmentById.get(at.segmentId)?.documentId === documentId
+        return false
       })
-    }
-    blocks.push(...(codeBlocks.length > 0 ? codeBlocks : [{ kind: 'paragraph', text: '(no coded passages in this case yet)', style: 'meta' } as ReportBlock]))
-
-    if (options.includeNotes) {
-      const caseNotes = data.notes
-        .filter((n) => {
-          const at = n.attachedTo
-          if (at.kind === 'document') return at.documentId === kase.documentId
-          if (at.kind === 'segment') return data.segments.find((s) => s.id === at.segmentId)?.documentId === kase.documentId
-          return false
-        })
-        .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
-      if (caseNotes.length > 0) {
-        blocks.push({ kind: 'heading', level: 3, text: 'My analytic notes' })
-        for (const note of caseNotes) blocks.push(...noteBodyBlocks(note))
-      }
-    }
-
-    blocks.push({ kind: 'paragraph', text: RESULTS_DRAFT_PROMPT.case, style: 'meta' })
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+    blocks.push(...notesBlocks(ctx, caseNotes, { inCase: true }))
+    blocks.push({ kind: 'paragraph', text: d.prompt.case, style: 'prompt' })
   }
   return blocks
 }
@@ -517,11 +795,12 @@ function buildResultsDraftByCase(data: ProjectData, options: ResultsDraftOptions
  * for why this is a separate report builder from buildProjectReport rather
  * than another checkbox in it. */
 export function buildResultsDraftReport(data: ProjectData, options: ResultsDraftOptions): Report {
+  const ctx = makeDraftContext(data, options)
   const blocks =
     options.axis === 'theme'
-      ? buildResultsDraftByTheme(data, options)
+      ? buildResultsDraftByTheme(ctx)
       : options.axis === 'case'
-        ? buildResultsDraftByCase(data, options)
-        : buildResultsDraftByQuestion(data, options)
-  return { title: `${data.name} — Results draft (${RESULTS_DRAFT_AXIS_LABEL[options.axis]})`, blocks }
+        ? buildResultsDraftByCase(ctx)
+        : buildResultsDraftByQuestion(ctx)
+  return { title: `${data.name} — ${ctx.d.title[options.axis]}`, blocks }
 }

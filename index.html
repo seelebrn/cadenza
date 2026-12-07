@@ -386,7 +386,9 @@
   var RELEASES_PAGE = 'https://github.com/seelebrn/cadenza/releases/latest'
   var API = 'https://api.github.com/repos/seelebrn/cadenza/releases/latest'
   var CACHE_KEY = 'cadenza-release'
-  var CACHE_MS = 3600000 // GitHub allows 60 anonymous API calls an hour per address.
+  // Short, so a new release shows within minutes even in a tab left open;
+  // GitHub allows 60 anonymous API calls an hour per address.
+  var CACHE_MS = 600000
 
   var PATTERNS = {
     windows: /^Cadenza-Setup-.*\.exe$/,

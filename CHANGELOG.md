@@ -11,6 +11,14 @@ short, user-facing version — see `DEVLOG.md` for the full narrated development
   code's window (definition, verbatims), on a name in the coding margin the code or note.
   Double-click still works.
 
+### Changed
+- **Codes and notes exported together share one cluster tree.** With both checked, each
+  cluster's notes now come inside it in the codebook, right under the quote they comment on (or under
+  the code applied to their passage, without quotes), instead of in a second copy of the cluster tree
+  repeating the same quotes. A note whose passage lies within no coded quote (one spanning several, say)
+  follows the cluster's codes, with its whole passage; notes filed in no
+  cluster close the section. In a question-cluster, an answer doesn't repeat the question.
+
 ## [0.9.1] - 2026-12-07
 
 ### Added

@@ -226,7 +226,8 @@ function ExportView(): JSX.Element | null {
 
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={includeNotes} onChange={(e) => setIncludeNotes(e.target.checked)} />
-            Notes, grouped by the clusters they're filed under
+            Notes, grouped by the clusters they're filed under (with the codebook: inside its clusters, under the
+            passage they're on)
           </label>
 
           <label

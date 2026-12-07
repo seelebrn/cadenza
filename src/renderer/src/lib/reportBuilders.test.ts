@@ -247,6 +247,82 @@ describe('buildProjectReport', () => {
     expect(report.blocks).toContainEqual({ kind: 'paragraph', text: 'quoted', style: 'quote' })
   })
 
+  it('codes + notes with clusters: each note inside its cluster, under the quote it is on', () => {
+    const doc = makeDoc('d1', { title: 'Camille', paragraphs: ['first one here second'] })
+    const segments: Segment[] = [
+      { id: 's1', documentId: 'd1', start: 0, end: 5, text: 'first' },
+      { id: 's2', documentId: 'd1', start: 15, end: 21, text: 'second' }
+    ]
+    const notes = [
+      makeNote('n1', { answer: 'On first.', attachedTo: { kind: 'segment', segmentId: 's1' } }),
+      makeNote('n2', { question: 'Why?', answer: 'Loose.', attachedTo: { kind: 'segment', segmentId: 's2' } }),
+      makeNote('n3', { answer: 'Unfiled.' })
+    ]
+    const data = makeData({
+      documents: [doc],
+      segments,
+      codes: [makeCode('a', { name: 'Fatigue' })],
+      codings: [{ id: 'c1', segmentId: 's1', codeId: 'a', createdAt: '0' }],
+      categories: [makeCategory('t1', { name: 'Work', codeIds: ['a'], noteIds: ['n1', 'n2'] })],
+      notes
+    })
+    const report = buildProjectReport(data, { ...NONE, includeCodes: true, includeNotes: true, includeVerbatim: true })
+    expect(report.blocks).toEqual([
+      { kind: 'heading', level: 2, text: 'Codes & notes' },
+      { kind: 'heading', level: 3, text: '1 Work', color: '#222' },
+      { kind: 'paragraph', text: 'Fatigue', style: 'label' },
+      { kind: 'paragraph', text: 'first', style: 'quote' },
+      { kind: 'paragraph', text: 'Camille', style: 'meta' },
+      { kind: 'paragraph', text: 'Analytic note: On first.' },
+      { kind: 'paragraph', text: 'Analytic note: Q: Why?' },
+      { kind: 'paragraph', text: 'Loose.' },
+      { kind: 'paragraph', text: 'second', style: 'quote' },
+      { kind: 'paragraph', text: 'Camille', style: 'meta' },
+      { kind: 'heading', level: 3, text: 'Unfiled notes' },
+      { kind: 'paragraph', text: 'Analytic note: Unfiled.' }
+    ])
+    // Without quotes, the note still follows the code applied to its passage.
+    const bare = buildProjectReport(data, { ...NONE, includeCodes: true, includeNotes: true })
+    const texts = bare.blocks.map((b) => (b.kind === 'table' ? '' : b.text))
+    expect(texts.indexOf('Analytic note: On first.')).toBe(texts.indexOf('Fatigue') + 1)
+  })
+
+  it('codes + notes: a note spanning more than a coded passage comes after the codes, with its own passage', () => {
+    const doc = makeDoc('d1', { title: 'Camille', paragraphs: ['first one here second'] })
+    const segments: Segment[] = [
+      { id: 's1', documentId: 'd1', start: 0, end: 5, text: 'first' },
+      { id: 'wide', documentId: 'd1', start: 0, end: 21, text: 'first one here second' }
+    ]
+    const data = makeData({
+      documents: [doc],
+      segments,
+      codes: [makeCode('a', { name: 'Fatigue' })],
+      codings: [{ id: 'c1', segmentId: 's1', codeId: 'a', createdAt: '0' }],
+      categories: [makeCategory('t1', { name: 'Work', codeIds: ['a'], noteIds: ['n1'] })],
+      notes: [makeNote('n1', { answer: 'Across.', attachedTo: { kind: 'segment', segmentId: 'wide' } })]
+    })
+    const report = buildProjectReport(data, { ...NONE, includeCodes: true, includeNotes: true, includeVerbatim: true })
+    expect(report.blocks.slice(2)).toEqual([
+      { kind: 'paragraph', text: 'Fatigue', style: 'label' },
+      { kind: 'paragraph', text: 'first', style: 'quote' },
+      { kind: 'paragraph', text: 'Camille', style: 'meta' },
+      { kind: 'paragraph', text: 'Analytic note: Across.' },
+      { kind: 'paragraph', text: 'first one here second', style: 'quote' },
+      { kind: 'paragraph', text: 'Camille', style: 'meta' }
+    ])
+  })
+
+  it('codes + notes: in a question-cluster, an answer to its own question does not repeat it', () => {
+    const data = makeData({
+      categories: [makeCategory('q1', { kind: 'question', name: 'Why?', noteIds: ['n1', 'n2'] })],
+      notes: [makeNote('n1', { question: 'Why?', answer: 'Because.' }), makeNote('n2', { question: 'How?', answer: 'So.' })]
+    })
+    const report = buildProjectReport(data, { ...NONE, includeCodes: true, includeNotes: true })
+    const texts = report.blocks.map((b) => (b.kind === 'table' ? '' : b.text))
+    expect(texts).toContain('Analytic note: Because.')
+    expect(texts).toContain('Analytic note: Q: How?')
+  })
+
   it('includeComparison adds a code x case table', () => {
     const doc = makeDoc('d1', { title: 'Interview A' })
     const segment: Segment = { id: 's1', documentId: 'd1', start: 0, end: 1, text: 'x' }

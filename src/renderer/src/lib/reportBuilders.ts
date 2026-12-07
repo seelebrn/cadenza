@@ -7,7 +7,7 @@
 // pure/shared, this file just adds the tree-walking assembly on top.
 
 import type { Report, ReportBlock } from '@shared/reportModel'
-import type { CategoryRecord, DocumentRecord, NoteRecord, ProjectData } from '@shared/types'
+import type { CategoryRecord, DocumentRecord, NoteRecord, ProjectData, Segment } from '@shared/types'
 import { buildTree } from './codebookTree'
 import type { TreeNode } from './codebookTree'
 import { buildClusterTree } from './clusterTree'
@@ -30,6 +30,8 @@ const STRINGS = {
     codeOrItem: 'Code / item',
     instances: 'Instances',
     codebook: 'Codebook',
+    codebookAndNotes: 'Codes & notes',
+    notePrefix: 'Analytic note: ',
     outsideClusters: 'Codes outside clusters',
     noCodesInCluster: '(no codes or items here)',
     notApplied: '(not yet applied to any passage)',
@@ -56,6 +58,8 @@ const STRINGS = {
     codeOrItem: 'Code / item',
     instances: 'Occurrences',
     codebook: 'Liste de codes',
+    codebookAndNotes: 'Codes et notes',
+    notePrefix: "Note d'analyse\u00a0: ",
     outsideClusters: 'Codes hors clusters',
     noCodesInCluster: '(aucun code ni item ici)',
     notApplied: "(appliqué à aucun passage pour l'instant)",
@@ -134,16 +138,78 @@ function buildFrequencySection(data: ProjectData, t: Strings): ReportBlock[] {
 // each with its sub-codes, then "Codes outside clusters" gathers the rest.
 // A code filed in two clusters is listed under both. Without any cluster,
 // it is the plain code tree, one heading per code.
-function buildCodebookSection(data: ProjectData, includeVerbatim: boolean, contextWords: number, t: Strings): ReportBlock[] {
-  const blocks: ReportBlock[] = [{ kind: 'heading', level: 2, text: t.codebook }]
+//
+// With withNotes (notes exported too, and there are clusters), each
+// cluster's notes come inside it rather than in a second copy of the
+// cluster tree: a note on a passage right under that passage's quote (or
+// under the code applied to it, without quotes), the others after the
+// cluster's codes. Notes filed in no cluster close the section.
+function buildCodebookSection(
+  data: ProjectData,
+  includeVerbatim: boolean,
+  contextWords: number,
+  t: Strings,
+  withNotes = false
+): ReportBlock[] {
+  const tree = buildTree(data.codes)
+  const clusterTree = buildClusterTree(data.categories)
+  const mergeNotes = withNotes && clusterTree.length > 0
+  const blocks: ReportBlock[] = [{ kind: 'heading', level: 2, text: mergeNotes ? t.codebookAndNotes : t.codebook }]
   const documentById = new Map(data.documents.map((d) => [d.id, d]))
   const documentTextById = new Map(data.documents.map((d) => [d.id, joinParagraphs(d.paragraphs)]))
+  const segmentById = new Map(data.segments.map((sg) => [sg.id, sg]))
+
+  // The current cluster's notes not yet placed, by the passage they're on.
+  let pendingNotes: NoteRecord[] = []
+  // In a question-cluster, an answer to that same question needn't repeat it.
+  let clusterQuestion: string | null = null
+  const noteSegmentId = (note: NoteRecord): string | null =>
+    note.attachedTo.kind === 'segment' ? note.attachedTo.segmentId : null
+  function inlineNote(note: NoteRecord): void {
+    if (note.question && note.question.trim() !== clusterQuestion) {
+      blocks.push({ kind: 'paragraph', text: `${t.notePrefix}${t.questionPrefix}${note.question}` })
+      blocks.push({ kind: 'paragraph', text: note.answer })
+    } else {
+      blocks.push({ kind: 'paragraph', text: `${t.notePrefix}${note.answer}` })
+    }
+  }
+  /** Places, and removes from the pending ones, the notes on these
+   * passages: a note's own passage is often a separate segment over the
+   * same words, so it's matched by where it is, not by id. Only a note
+   * whose passage lies within one of them: a note spanning more (several
+   * coded passages, say) would read as about this one quote, so it comes
+   * after the cluster's codes, with its whole passage. */
+  function placeNotesOn(passages: Segment[]): void {
+    const within = (n: NoteRecord): boolean => {
+      const own = segmentById.get(noteSegmentId(n) ?? '')
+      return Boolean(own && passages.some((p) => p.documentId === own.documentId && p.start <= own.start && own.end <= p.end))
+    }
+    const placed = pendingNotes.filter(within)
+    if (placed.length === 0) return
+    pendingNotes = pendingNotes.filter((n) => !placed.includes(n))
+    placed.forEach(inlineNote)
+  }
+  /** A note not placed beside a code: with its own passage, if asked. */
+  function standaloneNote(note: NoteRecord): void {
+    inlineNote(note)
+    const segment = segmentById.get(noteSegmentId(note) ?? '')
+    if (!includeVerbatim || !segment) return
+    blocks.push(quoteBlock(documentTextById.get(segment.documentId) ?? null, segment.start, segment.end, segment.text, contextWords))
+    const doc = documentById.get(segment.documentId)
+    blocks.push({ kind: 'paragraph', text: doc ? doc.title : t.deletedDocument, style: 'meta' })
+  }
 
   /** A code's own definition and quotes — exactly this code, not its
    * descendants (each descendant comes right below with its own). */
   function codeBody(node: TreeNode): void {
     if (node.definition.trim()) blocks.push({ kind: 'paragraph', text: node.definition })
-    if (!includeVerbatim) return
+    if (!includeVerbatim) {
+      if (pendingNotes.length > 0) {
+        const ids = new Set(data.codings.filter((c) => c.codeId === node.id).map((c) => c.segmentId))
+        placeNotesOn(data.segments.filter((sg) => ids.has(sg.id)))
+      }
+      return
+    }
     const instances = retrieveByCode(data, node.id, { includeDescendants: false })
     if (instances.length === 0 && node.children.length === 0) {
       blocks.push({ kind: 'paragraph', text: t.notApplied, style: 'meta' })
@@ -160,11 +226,9 @@ function buildCodebookSection(data: ProjectData, includeVerbatim: boolean, conte
         )
       )
       blocks.push({ kind: 'paragraph', text: instance.documentTitle, style: 'meta' })
+      if (pendingNotes.length > 0) placeNotesOn([instance.segment])
     }
   }
-
-  const tree = buildTree(data.codes)
-  const clusterTree = buildClusterTree(data.categories)
 
   if (clusterTree.length === 0) {
     const walk = (node: TreeNode, depth: number): void => {
@@ -196,6 +260,7 @@ function buildCodebookSection(data: ProjectData, includeVerbatim: boolean, conte
     return false
   }
 
+  const noteById = new Map(data.notes.map((n) => [n.id, n]))
   const numbered = useSectionNumbers(data.categories.map((c) => c.name))
   const walkCluster = (node: ClusterTreeNode, number: number[]): void => {
     const label = node.kind === 'question' ? `“${node.name}”` : node.name
@@ -210,10 +275,18 @@ function buildCodebookSection(data: ProjectData, includeVerbatim: boolean, conte
     // not repeated.
     const members = new Set(node.codeIds.filter((id) => nodeById.has(id)))
     const tops = [...members].filter((id) => !hasAncestorIn(id, members))
-    if (tops.length === 0 && node.children.length === 0) {
+    clusterQuestion = node.kind === 'question' ? node.name.trim() : null
+    pendingNotes = mergeNotes
+      ? node.noteIds.map((id) => noteById.get(id)).filter((n): n is NoteRecord => Boolean(n))
+      : []
+    if (tops.length === 0 && pendingNotes.length === 0 && node.children.length === 0) {
       blocks.push({ kind: 'paragraph', text: t.noCodesInCluster, style: 'meta' })
     }
     for (const id of tops) codeLines(nodeById.get(id)!, 0, () => false)
+    const rest = pendingNotes
+    pendingNotes = []
+    rest.forEach(standaloneNote)
+    clusterQuestion = null
     node.children.forEach((child, i) => walkCluster(child, [...number, i + 1]))
   }
   clusterTree.forEach((root, i) => walkCluster(root, [i + 1]))
@@ -222,6 +295,14 @@ function buildCodebookSection(data: ProjectData, includeVerbatim: boolean, conte
   if (data.codes.some((c) => !inClusters.has(c.id))) {
     blocks.push({ kind: 'heading', level: 3, text: t.outsideClusters })
     for (const root of tree) codeLines(root, 0, (id) => inClusters.has(id))
+  }
+  if (mergeNotes) {
+    const clusteredNoteIds = new Set(data.categories.flatMap((c) => c.noteIds))
+    const unfiled = data.notes.filter((n) => !clusteredNoteIds.has(n.id))
+    if (unfiled.length > 0) {
+      blocks.push({ kind: 'heading', level: 3, text: t.unfiledNotes })
+      unfiled.forEach(standaloneNote)
+    }
   }
   return blocks
 }
@@ -351,8 +432,13 @@ export function buildProjectReport(data: ProjectData, options: ProjectReportOpti
   const t = STRINGS[options.language ?? 'en']
   const blocks: ReportBlock[] = []
   if (options.includeCodes && options.includeFrequency) blocks.push(...buildFrequencySection(data, t))
-  if (options.includeCodes) blocks.push(...buildCodebookSection(data, options.includeVerbatim, options.contextWords, t))
-  if (options.includeNotes) blocks.push(...buildNotesSection(data, options.includeVerbatim, options.contextWords, t))
+  // Codes and notes together, with clusters: the notes go inside the
+  // codebook's clusters, not in a second copy of the same tree.
+  const notesInCodebook = options.includeCodes && options.includeNotes && data.categories.length > 0
+  if (options.includeCodes) {
+    blocks.push(...buildCodebookSection(data, options.includeVerbatim, options.contextWords, t, notesInCodebook))
+  }
+  if (options.includeNotes && !notesInCodebook) blocks.push(...buildNotesSection(data, options.includeVerbatim, options.contextWords, t))
   if (options.includeComparison) blocks.push(...buildComparisonSection(data, t))
   if (options.includeCooccurrence) blocks.push(...buildCooccurrenceSection(data, t))
   if (blocks.length === 0) {

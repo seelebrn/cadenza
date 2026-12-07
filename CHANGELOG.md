@@ -6,6 +6,11 @@ short, user-facing version — see `DEVLOG.md` for the full narrated development
 
 ## [Unreleased]
 
+### Added
+- **Right-click in the reader opens the code**, as on the board: on a coded passage it opens the
+  code's window (definition, verbatims), on a name in the coding margin the code or note.
+  Double-click still works.
+
 ## [0.9.1] - 2026-12-07
 
 ### Added

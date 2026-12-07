@@ -426,13 +426,19 @@ function DocumentReader(): JSX.Element {
                           } ${entry.kind === 'note' ? 'italic' : ''}`}
                           title={
                             entry.kind === 'code'
-                              ? `${entry.label} — click to select the passage, double-click to open the code`
-                              : `Note: ${entry.label} — click to open it`
+                              ? `${entry.label} — click to select the passage, right-click or double-click to open the code`
+                              : `Note: ${entry.label} — click or right-click to open it`
                           }
                           onMouseEnter={() => setHovered([entry.key])}
                           onMouseLeave={() => setHovered([])}
                           onClick={() => (entry.kind === 'code' ? selectEntry(entry) : setInspectedNoteId(entry.refId))}
                           onDoubleClick={() => entry.kind === 'code' && setInspectedCodeId(entry.refId)}
+                          // Right-click opens the code or note, as on the board.
+                          onContextMenu={(e) => {
+                            e.preventDefault()
+                            if (entry.kind === 'code') setInspectedCodeId(entry.refId)
+                            else setInspectedNoteId(entry.refId)
+                          }}
                         >
                           {entry.kind === 'code' ? (
                             <span className="h-2 w-2 shrink-0 rounded-sm" style={{ backgroundColor: entry.color }} />
@@ -537,6 +543,13 @@ function DocumentReader(): JSX.Element {
                         // which lists them all) — opens the first one, same
                         // convention as which code's color/title wins here.
                         if (primaryEntry) setInspectedCodeId(primaryEntry.coding.codeId)
+                      }}
+                      // Right-click does the same, as on the board.
+                      onContextMenu={(e) => {
+                        if (!primaryEntry) return
+                        e.preventDefault()
+                        e.stopPropagation()
+                        setInspectedCodeId(primaryEntry.coding.codeId)
                       }}
                     >
                       {run.text}

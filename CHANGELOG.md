@@ -17,7 +17,9 @@ short, user-facing version — see `DEVLOG.md` for the full narrated development
   the code applied to their passage, without quotes), instead of in a second copy of the cluster tree
   repeating the same quotes. A note whose passage lies within no coded quote (one spanning several, say)
   follows the cluster's codes, with its whole passage; notes filed in no
-  cluster close the section. In a question-cluster, an answer doesn't repeat the question.
+  cluster close the section. In a question-cluster, an answer doesn't repeat the question. A note's
+  passage now always comes before the note, with its source (in the notes-only export too), and in a
+  project without codes the section is simply called "Notes".
 
 ## [0.9.1] - 2026-12-07
 

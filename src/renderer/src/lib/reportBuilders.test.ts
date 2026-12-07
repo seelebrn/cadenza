@@ -244,7 +244,13 @@ describe('buildProjectReport', () => {
     const note = makeNote('n1', { answer: 'Noted.', attachedTo: { kind: 'segment', segmentId: 's1' } })
     const data = makeData({ documents: [doc], segments: [segment], notes: [note] })
     const report = buildProjectReport(data, { ...NONE, includeNotes: true, includeVerbatim: true, contextWords: 0 })
-    expect(report.blocks).toContainEqual({ kind: 'paragraph', text: 'quoted', style: 'quote' })
+    // The passage and its source first, then the note.
+    const i = report.blocks.findIndex((b) => b.kind === 'paragraph' && b.style === 'quote')
+    expect(report.blocks.slice(i, i + 3)).toEqual([
+      { kind: 'paragraph', text: 'quoted', style: 'quote' },
+      { kind: 'paragraph', text: 'd1', style: 'meta' },
+      { kind: 'paragraph', text: 'Noted.' }
+    ])
   })
 
   it('codes + notes with clusters: each note inside its cluster, under the quote it is on', () => {
@@ -274,10 +280,10 @@ describe('buildProjectReport', () => {
       { kind: 'paragraph', text: 'first', style: 'quote' },
       { kind: 'paragraph', text: 'Camille', style: 'meta' },
       { kind: 'paragraph', text: 'Analytic note: On first.' },
-      { kind: 'paragraph', text: 'Analytic note: Q: Why?' },
-      { kind: 'paragraph', text: 'Loose.' },
       { kind: 'paragraph', text: 'second', style: 'quote' },
       { kind: 'paragraph', text: 'Camille', style: 'meta' },
+      { kind: 'paragraph', text: 'Analytic note: Q: Why?' },
+      { kind: 'paragraph', text: 'Loose.' },
       { kind: 'heading', level: 3, text: 'Unfiled notes' },
       { kind: 'paragraph', text: 'Analytic note: Unfiled.' }
     ])
@@ -306,10 +312,19 @@ describe('buildProjectReport', () => {
       { kind: 'paragraph', text: 'Fatigue', style: 'label' },
       { kind: 'paragraph', text: 'first', style: 'quote' },
       { kind: 'paragraph', text: 'Camille', style: 'meta' },
-      { kind: 'paragraph', text: 'Analytic note: Across.' },
       { kind: 'paragraph', text: 'first one here second', style: 'quote' },
-      { kind: 'paragraph', text: 'Camille', style: 'meta' }
+      { kind: 'paragraph', text: 'Camille', style: 'meta' },
+      { kind: 'paragraph', text: 'Analytic note: Across.' }
     ])
+  })
+
+  it('codes + notes in a project without codes: the section is just "Notes"', () => {
+    const data = makeData({
+      categories: [makeCategory('q1', { kind: 'question', name: 'Why?', noteIds: ['n1'] })],
+      notes: [makeNote('n1', { question: 'Why?', answer: 'Because.' })]
+    })
+    const report = buildProjectReport(data, { ...NONE, includeCodes: true, includeNotes: true })
+    expect(report.blocks[0]).toEqual({ kind: 'heading', level: 2, text: 'Notes' })
   })
 
   it('codes + notes: in a question-cluster, an answer to its own question does not repeat it', () => {

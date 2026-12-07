@@ -31,6 +31,7 @@ const STRINGS = {
     instances: 'Instances',
     codebook: 'Codebook',
     codebookAndNotes: 'Codes & notes',
+    notesHeading: 'Notes',
     notePrefix: 'Analytic note: ',
     outsideClusters: 'Codes outside clusters',
     noCodesInCluster: '(no codes or items here)',
@@ -59,6 +60,7 @@ const STRINGS = {
     instances: 'Occurrences',
     codebook: 'Liste de codes',
     codebookAndNotes: 'Codes et notes',
+    notesHeading: 'Notes',
     notePrefix: "Note d'analyse\u00a0: ",
     outsideClusters: 'Codes hors clusters',
     noCodesInCluster: '(aucun code ni item ici)',
@@ -154,7 +156,10 @@ function buildCodebookSection(
   const tree = buildTree(data.codes)
   const clusterTree = buildClusterTree(data.categories)
   const mergeNotes = withNotes && clusterTree.length > 0
-  const blocks: ReportBlock[] = [{ kind: 'heading', level: 2, text: mergeNotes ? t.codebookAndNotes : t.codebook }]
+  // A project with no codes at all (pure question-based analysis) holds
+  // only notes here.
+  const heading = !mergeNotes ? t.codebook : data.codes.length > 0 ? t.codebookAndNotes : t.notesHeading
+  const blocks: ReportBlock[] = [{ kind: 'heading', level: 2, text: heading }]
   const documentById = new Map(data.documents.map((d) => [d.id, d]))
   const documentTextById = new Map(data.documents.map((d) => [d.id, joinParagraphs(d.paragraphs)]))
   const segmentById = new Map(data.segments.map((sg) => [sg.id, sg]))
@@ -189,14 +194,16 @@ function buildCodebookSection(
     pendingNotes = pendingNotes.filter((n) => !placed.includes(n))
     placed.forEach(inlineNote)
   }
-  /** A note not placed beside a code: with its own passage, if asked. */
+  /** A note not placed beside a code: its own passage first, if asked,
+   * then the note, the same order as under a code's quote. */
   function standaloneNote(note: NoteRecord): void {
-    inlineNote(note)
     const segment = segmentById.get(noteSegmentId(note) ?? '')
-    if (!includeVerbatim || !segment) return
-    blocks.push(quoteBlock(documentTextById.get(segment.documentId) ?? null, segment.start, segment.end, segment.text, contextWords))
-    const doc = documentById.get(segment.documentId)
-    blocks.push({ kind: 'paragraph', text: doc ? doc.title : t.deletedDocument, style: 'meta' })
+    if (includeVerbatim && segment) {
+      blocks.push(quoteBlock(documentTextById.get(segment.documentId) ?? null, segment.start, segment.end, segment.text, contextWords))
+      const doc = documentById.get(segment.documentId)
+      blocks.push({ kind: 'paragraph', text: doc ? doc.title : t.deletedDocument, style: 'meta' })
+    }
+    inlineNote(note)
   }
 
   /** A code's own definition and quotes — exactly this code, not its
@@ -333,12 +340,17 @@ function buildNotesSection(data: ProjectData, includeVerbatim: boolean, contextW
   const documentTextById = new Map(data.documents.map((d) => [d.id, joinParagraphs(d.paragraphs)]))
   const clusteredNoteIds = new Set(data.categories.flatMap((c) => c.noteIds))
 
+  // The passage (and where it's from) first, then the note on it.
   function renderNote(note: NoteRecord): void {
-    blocks.push(...noteBodyBlocks(note, t))
-    if (includeVerbatim) {
-      const quote = noteVerbatimBlock(data, note, contextWords, documentTextById)
-      if (quote) blocks.push(quote)
+    const quote = includeVerbatim ? noteVerbatimBlock(data, note, contextWords, documentTextById) : null
+    if (quote) {
+      blocks.push(quote)
+      const attachedTo = note.attachedTo
+      const segment = attachedTo.kind === 'segment' ? data.segments.find((sg) => sg.id === attachedTo.segmentId) : undefined
+      const doc = segment ? data.documents.find((d) => d.id === segment.documentId) : undefined
+      blocks.push({ kind: 'paragraph', text: doc ? doc.title : t.deletedDocument, style: 'meta' })
     }
+    blocks.push(...noteBodyBlocks(note, t))
   }
 
   function walk(node: ClusterTreeNode, depth: number): void {

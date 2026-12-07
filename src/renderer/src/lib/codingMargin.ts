@@ -1,0 +1,98 @@
+import type { CodeNode, Coding, NoteRecord, Segment } from '@shared/types'
+
+// The coding margin beside the reader: per paragraph, a label for every
+// code/item applied and every note written on a passage that *starts* in
+// that paragraph (so a passage spanning paragraphs is named once), and a
+// thin bar for every one that *covers* part of it (so its extent shows all
+// the way down). Labels are stacked per paragraph rather than placed on
+// their exact line, so they can never overprint each other.
+
+export interface MarginEntry {
+  /** The coding id, or the note id. */
+  key: string
+  kind: 'code' | 'note'
+  /** The code's id for a code, the note's id for a note. */
+  refId: string
+  label: string
+  color: string
+  segment: Segment
+}
+
+export interface MarginBar {
+  key: string
+  kind: 'code' | 'note'
+  color: string
+  /** The part of the paragraph covered, in offsets within the paragraph. */
+  start: number
+  end: number
+  /** Which thin column it sits in, 0 nearest the label column. */
+  lane: number
+}
+
+export interface ParagraphMargin {
+  labels: MarginEntry[]
+  bars: MarginBar[]
+}
+
+export const NOTE_COLOR = '#64748b'
+/** Past this many side-by-side bars, the rest share the last column. */
+export const MAX_LANES = 8
+
+function noteLabel(note: NoteRecord): string {
+  const text = (note.question?.trim() || note.answer.trim()).replace(/\s+/g, ' ')
+  return text.length > 80 ? `${text.slice(0, 79)}…` : text
+}
+
+export function buildCodingMargin(
+  documentId: string,
+  paragraphStarts: number[],
+  paragraphLengths: number[],
+  data: { codings: Coding[]; segments: Segment[]; codes: CodeNode[]; notes: NoteRecord[] }
+): ParagraphMargin[] {
+  const segmentById = new Map(data.segments.map((s) => [s.id, s]))
+  const codeById = new Map(data.codes.map((c) => [c.id, c]))
+  const entries: MarginEntry[] = []
+  for (const coding of data.codings) {
+    const segment = segmentById.get(coding.segmentId)
+    const code = codeById.get(coding.codeId)
+    if (!segment || !code || segment.documentId !== documentId) continue
+    entries.push({ key: coding.id, kind: 'code', refId: code.id, label: code.name, color: code.color, segment })
+  }
+  for (const note of data.notes) {
+    const at = note.attachedTo
+    if (at.kind !== 'segment') continue
+    const segment = segmentById.get(at.segmentId)
+    if (!segment || segment.documentId !== documentId) continue
+    entries.push({ key: note.id, kind: 'note', refId: note.id, label: noteLabel(note), color: NOTE_COLOR, segment })
+  }
+  // Reading order: by where the passage starts, a longer one first (it
+  // encloses the shorter), codes before notes, then by name.
+  entries.sort(
+    (a, b) =>
+      a.segment.start - b.segment.start ||
+      b.segment.end - a.segment.end ||
+      (a.kind === b.kind ? 0 : a.kind === 'code' ? -1 : 1) ||
+      a.label.localeCompare(b.label)
+  )
+
+  return paragraphStarts.map((paragraphStart, i) => {
+    const paragraphEnd = paragraphStart + paragraphLengths[i]
+    // A passage starting in the separator after the last character still
+    // belongs to this paragraph rather than to none.
+    const nextStart = i + 1 < paragraphStarts.length ? paragraphStarts[i + 1] : Infinity
+    const labels = entries.filter((e) => e.segment.start >= paragraphStart && e.segment.start < nextStart)
+    const bars: MarginBar[] = []
+    for (const e of entries) {
+      if (e.segment.start >= paragraphEnd || e.segment.end <= paragraphStart) continue
+      bars.push({
+        key: e.key,
+        kind: e.kind,
+        color: e.color,
+        start: Math.max(e.segment.start, paragraphStart) - paragraphStart,
+        end: Math.min(e.segment.end, paragraphEnd) - paragraphStart,
+        lane: Math.min(bars.length, MAX_LANES - 1)
+      })
+    }
+    return { labels, bars }
+  })
+}

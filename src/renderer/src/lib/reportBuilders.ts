@@ -30,6 +30,8 @@ const STRINGS = {
     codeOrItem: 'Code / item',
     instances: 'Instances',
     codebook: 'Codebook',
+    outsideClusters: 'Codes outside clusters',
+    noCodesInCluster: '(no codes or items here)',
     notApplied: '(not yet applied to any passage)',
     noCodes: 'No codes yet.',
     questionPrefix: 'Q: ',
@@ -54,6 +56,8 @@ const STRINGS = {
     codeOrItem: 'Code / item',
     instances: 'Occurrences',
     codebook: 'Liste de codes',
+    outsideClusters: 'Codes hors clusters',
+    noCodesInCluster: '(aucun code ni item ici)',
     notApplied: "(appliqué à aucun passage pour l'instant)",
     noCodes: "Aucun code pour l'instant.",
     questionPrefix: 'Q\u00a0: ',
@@ -125,41 +129,100 @@ function buildFrequencySection(data: ProjectData, t: Strings): ReportBlock[] {
   ]
 }
 
+// With clusters, the codebook follows them, as the board does: each
+// cluster (numbered, in its hierarchy) lists the codes/items filed in it,
+// each with its sub-codes, then "Codes outside clusters" gathers the rest.
+// A code filed in two clusters is listed under both. Without any cluster,
+// it is the plain code tree, one heading per code.
 function buildCodebookSection(data: ProjectData, includeVerbatim: boolean, contextWords: number, t: Strings): ReportBlock[] {
   const blocks: ReportBlock[] = [{ kind: 'heading', level: 2, text: t.codebook }]
   const documentById = new Map(data.documents.map((d) => [d.id, d]))
   const documentTextById = new Map(data.documents.map((d) => [d.id, joinParagraphs(d.paragraphs)]))
 
-  function walk(node: TreeNode, depth: number): void {
-    blocks.push({ kind: 'heading', level: 3, text: indentedName(node.name, depth), color: node.color })
+  /** A code's own definition and quotes — exactly this code, not its
+   * descendants (each descendant comes right below with its own). */
+  function codeBody(node: TreeNode): void {
     if (node.definition.trim()) blocks.push({ kind: 'paragraph', text: node.definition })
-    if (includeVerbatim) {
-      // Exactly this code, not its descendants (each descendant gets its
-      // own heading and its own instances right below it in the walk).
-      const instances = retrieveByCode(data, node.id, { includeDescendants: false })
-      if (instances.length === 0 && node.children.length === 0) {
-        blocks.push({ kind: 'paragraph', text: t.notApplied, style: 'meta' })
-      }
-      for (const instance of instances) {
-        const doc = documentById.get(instance.documentId)
-        blocks.push(
-          quoteBlock(
-            doc ? documentTextById.get(doc.id) ?? null : null,
-            instance.segment.start,
-            instance.segment.end,
-            instance.segment.text,
-            contextWords
-          )
-        )
-        blocks.push({ kind: 'paragraph', text: instance.documentTitle, style: 'meta' })
-      }
+    if (!includeVerbatim) return
+    const instances = retrieveByCode(data, node.id, { includeDescendants: false })
+    if (instances.length === 0 && node.children.length === 0) {
+      blocks.push({ kind: 'paragraph', text: t.notApplied, style: 'meta' })
     }
-    for (const child of node.children) walk(child, depth + 1)
+    for (const instance of instances) {
+      const doc = documentById.get(instance.documentId)
+      blocks.push(
+        quoteBlock(
+          doc ? documentTextById.get(doc.id) ?? null : null,
+          instance.segment.start,
+          instance.segment.end,
+          instance.segment.text,
+          contextWords
+        )
+      )
+      blocks.push({ kind: 'paragraph', text: instance.documentTitle, style: 'meta' })
+    }
   }
 
   const tree = buildTree(data.codes)
-  if (tree.length === 0) blocks.push({ kind: 'paragraph', text: t.noCodes, style: 'meta' })
-  for (const root of tree) walk(root, 0)
+  const clusterTree = buildClusterTree(data.categories)
+
+  if (clusterTree.length === 0) {
+    const walk = (node: TreeNode, depth: number): void => {
+      blocks.push({ kind: 'heading', level: 3, text: indentedName(node.name, depth), color: node.color })
+      codeBody(node)
+      for (const child of node.children) walk(child, depth + 1)
+    }
+    if (tree.length === 0) blocks.push({ kind: 'paragraph', text: t.noCodes, style: 'meta' })
+    for (const root of tree) walk(root, 0)
+    return blocks
+  }
+
+  // Under a cluster, a code is a bold line; its sub-codes follow, indented.
+  const nodeById = new Map<string, TreeNode>()
+  const index = (node: TreeNode): void => {
+    nodeById.set(node.id, node)
+    node.children.forEach(index)
+  }
+  tree.forEach(index)
+  const codeLines = (node: TreeNode, depth: number, skip: (id: string) => boolean): void => {
+    if (skip(node.id)) return
+    blocks.push({ kind: 'paragraph', text: indentedName(node.name, depth), style: 'label' })
+    codeBody(node)
+    for (const child of node.children) codeLines(child, depth + 1, skip)
+  }
+  const parentById = new Map(data.codes.map((c) => [c.id, c.parentId]))
+  const hasAncestorIn = (id: string, ids: Set<string>): boolean => {
+    for (let p = parentById.get(id); p; p = parentById.get(p)) if (ids.has(p)) return true
+    return false
+  }
+
+  const numbered = useSectionNumbers(data.categories.map((c) => c.name))
+  const walkCluster = (node: ClusterTreeNode, number: number[]): void => {
+    const label = node.kind === 'question' ? `“${node.name}”` : node.name
+    blocks.push({
+      kind: 'heading',
+      level: Math.min(number.length + 2, 4) as 3 | 4,
+      text: numbered ? `${number.join('.')} ${label}` : label,
+      color: node.color
+    })
+    if (node.definition.trim()) blocks.push({ kind: 'paragraph', text: node.definition, style: 'intro' })
+    // A member code already shown as the sub-code of another member is
+    // not repeated.
+    const members = new Set(node.codeIds.filter((id) => nodeById.has(id)))
+    const tops = [...members].filter((id) => !hasAncestorIn(id, members))
+    if (tops.length === 0 && node.children.length === 0) {
+      blocks.push({ kind: 'paragraph', text: t.noCodesInCluster, style: 'meta' })
+    }
+    for (const id of tops) codeLines(nodeById.get(id)!, 0, () => false)
+    node.children.forEach((child, i) => walkCluster(child, [...number, i + 1]))
+  }
+  clusterTree.forEach((root, i) => walkCluster(root, [i + 1]))
+
+  const inClusters = clusteredCodeIds(data)
+  if (data.codes.some((c) => !inClusters.has(c.id))) {
+    blocks.push({ kind: 'heading', level: 3, text: t.outsideClusters })
+    for (const root of tree) codeLines(root, 0, (id) => inClusters.has(id))
+  }
   return blocks
 }
 

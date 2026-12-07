@@ -211,7 +211,7 @@ function ExportView(): JSX.Element | null {
         <div className="space-y-3 rounded border border-slate-200 p-4">
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={includeCodes} onChange={(e) => setIncludeCodes(e.target.checked)} />
-            Codebook (codes/items, with their hierarchy and definitions)
+            Codebook (codes/items by cluster, with their hierarchy and definitions)
           </label>
           {includeCodes && (
             <label className="ml-6 flex items-center gap-2 text-xs text-slate-500">

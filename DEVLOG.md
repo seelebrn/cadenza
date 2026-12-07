@@ -4154,3 +4154,46 @@ has no space between paragraphs; the definition looked like a note).
   labels keep with the next paragraph.
 - 562 tests pass; checked on the 500-code test project rendered to DOCX then PDF.
 
+### The codebook follows the clusters (2026-12-07)
+
+User report: the exported codebook showed neither the cluster hierarchy nor which codes/items sat in
+which cluster. True: `buildCodebookSection` walked only the code tree (`parentId`), and the
+"Notes & clusters" section (off by default) lists only notes. Asked how to show it, the user chose
+a codebook organized by clusters.
+
+- With clusters: one heading per cluster (numbered like the draft, unless the names carry their own
+  numbers; levels 3 then 4), its definition as `intro`, then each member code as a `label` line
+  with its definition, quotes if asked, and its sub-codes indented with "—". A member that is the
+  sub-code of another member of the same cluster is not repeated; a code in two clusters appears in
+  both. Then "Codes outside clusters" (codes not in `clusteredCodeIds`, as a tree). An empty leaf
+  cluster says "(no codes or items here)". Without clusters, unchanged.
+- Rendering the 500-code test project to DOCX showed a page left almost blank: the `keepNext` added
+  to labels in 0.9.0 chained a run of definition-less codes into one block Word moved whole. Removed.
+
+### A coding margin in the reader (2026-12-07)
+
+The user pointed at QualCoder's margin, which names the codes applied beside the text as you scroll,
+and asked whether Cadenza should have one. It filled a real gap: the reader colors a run by its
+first coding only, so overlapping codes were visible only in the tooltip. The screenshot also showed
+what to avoid: labels placed on their exact line overprint each other, bars can't be matched to
+their code, and the margin can't be clicked. The user's choices: on the left, codes (items being
+codes, they come with them) and notes, shown by default but hideable, with extent bars. Then, as a
+P.S., resizable.
+
+- `lib/codingMargin.ts` (pure, tested): per paragraph, labels for codings and segment-notes whose
+  passage starts there (named once even when spanning paragraphs), bars for every one covering part
+  of it, clipped to the paragraph, one lane each, capped at 8.
+- `DocumentReader`: a label column, a bar column and the text per paragraph row. Labels are stacked
+  per paragraph, so they cannot overlap; the row grows if needed. Bar positions are measured from
+  the rendered text with a DOM Range over the paragraph's text nodes (its runs' text is the
+  paragraph's text), in a layout effect, re-run by a ResizeObserver when wrapping changes. One
+  `hovered` list links label, bar and passage both ways. Paragraph runs are now memoized, since
+  hovering re-renders the reader.
+- The on/off choice and the width (100-420px, handle between labels and bars, double-click resets)
+  are kept in localStorage like the sidebar width, not in the project.
+- Checked in the built app on the example project: 138 labels and bars on Camille's interview,
+  bars at the exact height of their passages; hovering "Peur de nuire au patient" (hidden under the
+  blue of "Peur de mal faire") outlines its passage; a note opens; hide/show and dragging persist.
+  On the 500-code test project, an interview of 151 paragraphs with 403 labels opens in under 90ms,
+  a hover redraws in about 25ms.
+

@@ -39,7 +39,6 @@ function blockToDocxElement(block: ReportBlock): Paragraph | Table {
     if (block.style === 'label') {
       return new Paragraph({
         spacing: { before: 200, after: 80 },
-        keepNext: true,
         children: [new TextRun({ text: block.text, bold: true })]
       })
     }

@@ -6,6 +6,30 @@ short, user-facing version — see `DEVLOG.md` for the full narrated development
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-07
+
+### Added
+- **A coding margin beside the transcript.** To the left of the text, each paragraph lists the
+  codes and items applied to it and the notes written on its passages, with a thin colored bar
+  beside the text for each, as tall as the passage it covers (dotted for a note). Before, when codes
+  overlapped, only the first one's color showed. Pointing at a name outlines its passage and
+  brightens its bar; pointing at a passage highlights its names. Click a code's name to select the
+  passage, double-click to open the code; click a note to open it. A passage spanning several
+  paragraphs is named once, where it starts, and its bar runs all the way down. "Hide coding
+  margin" turns it off, and the handle between names and bars changes its width (double-click to
+  reset); both are remembered.
+
+### Changed
+- **The exported codebook follows your clusters.** It now lists the clusters in their hierarchy,
+  numbered, each with its definition and the codes and items filed in it (with their sub-codes),
+  then the codes outside any cluster. Before, it showed only the code tree, so the cluster structure
+  and which codes sat in which cluster were lost. A project without clusters gets the code tree as
+  before.
+
+### Fixed
+- **In Word, a long run of bold lines could jump to the next page**, leaving most of a page blank
+  (a list of codes without definitions, or a label just before a page break).
+
 ## [0.9.0] - 2026-12-03
 
 ### Changed

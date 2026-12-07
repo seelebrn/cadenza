@@ -86,6 +86,40 @@ describe('buildProjectReport', () => {
     expect(headings).toContain('— Child')
   })
 
+  it('includeCodes with clusters: follows the cluster tree, codes with their sub-codes, then the rest', () => {
+    const codes = [
+      makeCode('a', { name: 'Fatigue' }),
+      makeCode('a1', { name: 'Evenings', parentId: 'a', definition: 'After work.' }),
+      makeCode('b', { name: 'Overtime' }),
+      makeCode('z', { name: 'Loose' }),
+      makeCode('z1', { name: 'Looser', parentId: 'z' })
+    ]
+    const categories = [
+      makeCategory('t1', { name: 'Work', definition: 'What work imposes.', codeIds: ['a', 'a1'] }),
+      makeCategory('t2', { name: 'Load', parentCategoryId: 't1', codeIds: ['b', 'a'] }),
+      makeCategory('t3', { name: 'Empty' })
+    ]
+    const report = buildProjectReport(makeData({ codes, categories }), { ...NONE, includeCodes: true })
+    expect(report.blocks).toEqual([
+      { kind: 'heading', level: 2, text: 'Codebook' },
+      { kind: 'heading', level: 3, text: '1 Work', color: '#222' },
+      { kind: 'paragraph', text: 'What work imposes.', style: 'intro' },
+      { kind: 'paragraph', text: 'Fatigue', style: 'label' },
+      { kind: 'paragraph', text: '— Evenings', style: 'label' },
+      { kind: 'paragraph', text: 'After work.' },
+      { kind: 'heading', level: 4, text: '1.1 Load', color: '#222' },
+      { kind: 'paragraph', text: 'Overtime', style: 'label' },
+      { kind: 'paragraph', text: 'Fatigue', style: 'label' },
+      { kind: 'paragraph', text: '— Evenings', style: 'label' },
+      { kind: 'paragraph', text: 'After work.' },
+      { kind: 'heading', level: 3, text: '2 Empty', color: '#222' },
+      { kind: 'paragraph', text: '(no codes or items here)', style: 'meta' },
+      { kind: 'heading', level: 3, text: 'Codes outside clusters' },
+      { kind: 'paragraph', text: 'Loose', style: 'label' },
+      { kind: 'paragraph', text: '— Looser', style: 'label' }
+    ])
+  })
+
   it('includeCodes shows a code definition when present', () => {
     const data = makeData({ codes: [makeCode('a', { name: 'A', definition: 'A precise meaning.' })] })
     const report = buildProjectReport(data, { ...NONE, includeCodes: true })

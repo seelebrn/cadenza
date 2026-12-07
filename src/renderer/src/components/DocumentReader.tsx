@@ -1,15 +1,79 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { useProjectStore } from '../store/projectStore'
 import { useWorkspaceUiStore } from '../store/workspaceUiStore'
 import { computeParagraphRuns, type CodingWithSegment } from '@shared/highlightRuns'
 import { getParagraphStartOffsets, joinParagraphs } from '@shared/text'
 import { resolveSelectionOffsets } from '../lib/selection'
 import CaseAttributes from './CaseAttributes'
+import { buildCodingMargin, MAX_LANES, type MarginEntry } from '../lib/codingMargin'
 
 // A synthetic id standing in for "the current active span" wherever a real
 // Coding/Segment id is expected, so it can ride through the same
 // run-splitting logic as real codings and get its own highlight treatment.
 const ACTIVE_MARKER = '__active-span__'
+
+// The coding margin's on/off choice is a reading preference, kept on this
+// computer like the sidebar width rather than in the project file.
+const MARGIN_KEY = 'cadenza.codingMargin'
+function readMarginPref(): boolean {
+  try {
+    return localStorage.getItem(MARGIN_KEY) !== 'off'
+  } catch {
+    return true
+  }
+}
+
+// Each margin bar is 3px wide with a 1px gap.
+const LANE_WIDTH = 4
+
+// The label column's width, dragged by the handle beside it.
+const MARGIN_WIDTH_KEY = 'cadenza.codingMarginWidth'
+const MARGIN_WIDTH_DEFAULT = 176
+const MARGIN_WIDTH_MIN = 100
+const MARGIN_WIDTH_MAX = 420
+function clampMarginWidth(width: number): number {
+  return Math.round(Math.min(MARGIN_WIDTH_MAX, Math.max(MARGIN_WIDTH_MIN, width)))
+}
+function readMarginWidth(): number {
+  try {
+    const raw = Number(localStorage.getItem(MARGIN_WIDTH_KEY))
+    return raw > 0 ? clampMarginWidth(raw) : MARGIN_WIDTH_DEFAULT
+  } catch {
+    return MARGIN_WIDTH_DEFAULT
+  }
+}
+// The reader's width without the margin (Tailwind max-w-3xl), and what the
+// margin adds: labels, bars, and the two 8px gaps.
+const READER_WIDTH = 768
+
+/** The vertical extent, in viewport pixels, of characters start..end of a
+ * rendered paragraph — its runs' text concatenated is exactly the
+ * paragraph's text, so offsets map straight onto the text nodes. */
+function textExtent(p: HTMLElement, start: number, end: number): { top: number; bottom: number } | null {
+  const walker = window.document.createTreeWalker(p, NodeFilter.SHOW_TEXT)
+  let pos = 0
+  let startNode: Text | null = null
+  let startOffset = 0
+  let node: Node | null
+  while ((node = walker.nextNode())) {
+    const text = node as Text
+    const length = text.length
+    if (!startNode && start < pos + length) {
+      startNode = text
+      startOffset = start - pos
+    }
+    if (startNode && end <= pos + length) {
+      const range = window.document.createRange()
+      range.setStart(startNode, startOffset)
+      range.setEnd(text, end - pos)
+      const rects = [...range.getClientRects()].filter((r) => r.width > 0)
+      if (rects.length === 0) return null
+      return { top: Math.min(...rects.map((r) => r.top)), bottom: Math.max(...rects.map((r) => r.bottom)) }
+    }
+    pos += length
+  }
+  return null
+}
 
 function DocumentReader(): JSX.Element {
   const documentId = useWorkspaceUiStore((s) => s.selectedDocumentId)
@@ -19,12 +83,14 @@ function DocumentReader(): JSX.Element {
   const codings = useProjectStore((s) => s.data?.codings ?? [])
   const segments = useProjectStore((s) => s.data?.segments ?? [])
   const codes = useProjectStore((s) => s.data?.codes ?? [])
+  const notes = useProjectStore((s) => s.data?.notes ?? [])
   const editParagraph = useProjectStore((s) => s.editParagraph)
   const renameDocument = useProjectStore((s) => s.renameDocument)
   const activeSpan = useWorkspaceUiStore((s) => s.activeSpan)
   const setActiveSpan = useWorkspaceUiStore((s) => s.setActiveSpan)
   const clearActiveSpan = useWorkspaceUiStore((s) => s.clear)
   const setInspectedCodeId = useWorkspaceUiStore((s) => s.setInspectedCodeId)
+  const setInspectedNoteId = useWorkspaceUiStore((s) => s.setInspectedNoteId)
   const pendingReveal = useWorkspaceUiStore((s) => s.pendingReveal)
   const consumeReveal = useWorkspaceUiStore((s) => s.consumeReveal)
   const containerRef = useRef<HTMLDivElement>(null)
@@ -33,6 +99,16 @@ function DocumentReader(): JSX.Element {
   const [draftText, setDraftText] = useState('')
   const [isEditingTitle, setIsEditingTitle] = useState(false)
   const [titleDraft, setTitleDraft] = useState('')
+  const [showMargin, setShowMargin] = useState(readMarginPref)
+  const [marginWidth, setMarginWidth] = useState(readMarginWidth)
+  const resizeRef = useRef<{ startX: number; startWidth: number } | null>(null)
+  /** Codings/notes under the pointer, in the text or in the margin: their
+   * label, bar and passage are emphasized together. */
+  const [hovered, setHovered] = useState<string[]>([])
+  /** Margin bars' positions, keyed "paragraph:entry", in px from the top
+   * of their paragraph's bar column — measured from the rendered text. */
+  const [barBoxes, setBarBoxes] = useState<Map<string, { top: number; height: number }>>(new Map())
+  const [layoutTick, setLayoutTick] = useState(0)
 
   const paragraphStartOffsets = useMemo(
     () => (document ? getParagraphStartOffsets(document.paragraphs) : []),
@@ -68,6 +144,106 @@ function DocumentReader(): JSX.Element {
   }, [codings, segments, document, activeSpan])
 
   const codeById = useMemo(() => new Map(codes.map((c) => [c.id, c])), [codes])
+
+  const runsByParagraph = useMemo(
+    () =>
+      document
+        ? document.paragraphs.map((paragraph, i) =>
+            computeParagraphRuns(paragraph, paragraphStartOffsets[i], codingsWithSegments)
+          )
+        : [],
+    [document, paragraphStartOffsets, codingsWithSegments]
+  )
+
+  const margin = useMemo(
+    () =>
+      document && showMargin
+        ? buildCodingMargin(
+            document.id,
+            paragraphStartOffsets,
+            document.paragraphs.map((p) => p.length),
+            { codings, segments, codes, notes }
+          )
+        : [],
+    [document, showMargin, paragraphStartOffsets, codings, segments, codes, notes]
+  )
+
+  function toggleMargin(): void {
+    const next = !showMargin
+    setShowMargin(next)
+    try {
+      localStorage.setItem(MARGIN_KEY, next ? 'on' : 'off')
+    } catch {
+      // A preference that can't be saved just lasts for this session.
+    }
+  }
+
+  // Re-measure the bars when the reader's width (so the text's wrapping)
+  // changes.
+  const hasDocument = document !== null
+  useEffect(() => {
+    const container = containerRef.current
+    if (!container) return
+    const observer = new ResizeObserver(() => setLayoutTick((t) => t + 1))
+    observer.observe(container)
+    return () => observer.disconnect()
+  }, [hasDocument])
+
+  useLayoutEffect(() => {
+    const container = containerRef.current
+    const boxes = new Map<string, { top: number; height: number }>()
+    if (container && showMargin) {
+      margin.forEach((paragraphMargin, i) => {
+        if (paragraphMargin.bars.length === 0) return
+        const p = container.querySelector<HTMLElement>(`[data-paragraph-index="${i}"]`)
+        const column = container.querySelector<HTMLElement>(`[data-bars-index="${i}"]`)
+        if (!p || !column) return
+        const columnTop = column.getBoundingClientRect().top
+        for (const bar of paragraphMargin.bars) {
+          const extent = textExtent(p, bar.start, bar.end)
+          if (extent) boxes.set(`${i}:${bar.key}`, { top: extent.top - columnTop, height: extent.bottom - extent.top })
+        }
+      })
+    }
+    setBarBoxes((previous) => {
+      if (previous.size === boxes.size) {
+        let same = true
+        for (const [key, box] of boxes) {
+          const old = previous.get(key)
+          if (!old || Math.abs(old.top - box.top) > 0.5 || Math.abs(old.height - box.height) > 0.5) {
+            same = false
+            break
+          }
+        }
+        if (same) return previous
+      }
+      return boxes
+    })
+  }, [margin, showMargin, layoutTick, editingParagraphIndex, runsByParagraph])
+
+  function startResize(e: ReactPointerEvent<HTMLDivElement>): void {
+    e.preventDefault()
+    e.currentTarget.setPointerCapture(e.pointerId)
+    resizeRef.current = { startX: e.clientX, startWidth: marginWidth }
+  }
+  function moveResize(e: ReactPointerEvent<HTMLDivElement>): void {
+    const drag = resizeRef.current
+    if (drag) setMarginWidth(clampMarginWidth(drag.startWidth + e.clientX - drag.startX))
+  }
+  function endResize(): void {
+    if (!resizeRef.current) return
+    resizeRef.current = null
+    try {
+      localStorage.setItem(MARGIN_WIDTH_KEY, String(marginWidth))
+    } catch {
+      // Kept for this session only.
+    }
+  }
+
+  function selectEntry(entry: MarginEntry): void {
+    const { segment } = entry
+    setActiveSpan({ documentId: segment.documentId, start: segment.start, end: segment.end, text: segment.text })
+  }
 
   // "Go to passage" from elsewhere: once the document is rendered, bring
   // the passage to the middle of the view — its first highlighted run, or
@@ -130,7 +306,12 @@ function DocumentReader(): JSX.Element {
   }
 
   return (
-    <div ref={containerRef} className="mx-auto max-w-3xl px-8 py-8" onMouseUp={handleMouseUp}>
+    <div
+      ref={containerRef}
+      className="mx-auto px-8 py-8"
+      style={{ maxWidth: showMargin ? READER_WIDTH + marginWidth + MAX_LANES * LANE_WIDTH + 16 : READER_WIDTH }}
+      onMouseUp={handleMouseUp}
+    >
       {isEditingTitle ? (
         <input
           autoFocus
@@ -152,12 +333,43 @@ function DocumentReader(): JSX.Element {
           {document.title}
         </h2>
       )}
-      <p className="mb-2 text-xs uppercase tracking-wide text-slate-400">
-        {document.sourceFormat} · {document.paragraphs.length} paragraphs · imported{' '}
-        {new Date(document.importedAt).toLocaleString()}
-      </p>
+      <div className="mb-2 flex items-baseline justify-between gap-4">
+        <p className="text-xs uppercase tracking-wide text-slate-400">
+          {document.sourceFormat} · {document.paragraphs.length} paragraphs · imported{' '}
+          {new Date(document.importedAt).toLocaleString()}
+        </p>
+        <button
+          className="shrink-0 text-xs text-slate-500 hover:text-slate-800 hover:underline"
+          onClick={toggleMargin}
+          title="The codes and notes on each paragraph, in a column beside the text"
+        >
+          {showMargin ? 'Hide coding margin' : 'Show coding margin'}
+        </button>
+      </div>
       <CaseAttributes documentId={document.id} />
-      <div className="space-y-4 text-sm leading-relaxed text-slate-800">
+      <div className="relative space-y-4 text-sm leading-relaxed text-slate-800">
+        {showMargin && (
+          <div
+            className="group/resize absolute bottom-0 top-0 z-10 w-2 cursor-col-resize"
+            style={{ left: marginWidth }}
+            title="Drag to widen or narrow the margin"
+            onPointerDown={startResize}
+            onPointerMove={moveResize}
+            onPointerUp={endResize}
+            onPointerCancel={endResize}
+            onMouseUp={(e) => e.stopPropagation()}
+            onDoubleClick={() => {
+              setMarginWidth(MARGIN_WIDTH_DEFAULT)
+              try {
+                localStorage.removeItem(MARGIN_WIDTH_KEY)
+              } catch {
+                // Nothing saved to clear.
+              }
+            }}
+          >
+            <div className="mx-auto h-full w-px bg-transparent group-hover/resize:bg-slate-300" />
+          </div>
+        )}
         {document.paragraphs.map((paragraph, i) => {
           if (editingParagraphIndex === i) {
             const paragraphStart = paragraphStartOffsets[i]
@@ -192,10 +404,74 @@ function DocumentReader(): JSX.Element {
             )
           }
 
-          const runs = computeParagraphRuns(paragraph, paragraphStartOffsets[i], codingsWithSegments)
+          const runs = runsByParagraph[i]
+          const paragraphMargin = margin[i]
           return (
-            <div key={i} className="group relative pr-6">
-              <p data-paragraph-index={i}>
+            <div key={i} className={`group relative pr-6 ${showMargin ? 'flex gap-2' : ''}`}>
+              {showMargin && paragraphMargin && (
+                <>
+                  <div
+                    data-margin-labels
+                    className="shrink-0 space-y-0.5 pt-0.5"
+                    style={{ width: marginWidth }}
+                    onMouseUp={(e) => e.stopPropagation()}
+                  >
+                    {paragraphMargin.labels.map((entry) => {
+                      const isHovered = hovered.includes(entry.key)
+                      return (
+                        <button
+                          key={entry.key}
+                          className={`flex w-full items-center gap-1 rounded-sm px-0.5 text-left text-[11px] leading-snug ${
+                            isHovered ? 'bg-slate-100 font-medium text-slate-900' : 'text-slate-600'
+                          } ${entry.kind === 'note' ? 'italic' : ''}`}
+                          title={
+                            entry.kind === 'code'
+                              ? `${entry.label} — click to select the passage, double-click to open the code`
+                              : `Note: ${entry.label} — click to open it`
+                          }
+                          onMouseEnter={() => setHovered([entry.key])}
+                          onMouseLeave={() => setHovered([])}
+                          onClick={() => (entry.kind === 'code' ? selectEntry(entry) : setInspectedNoteId(entry.refId))}
+                          onDoubleClick={() => entry.kind === 'code' && setInspectedCodeId(entry.refId)}
+                        >
+                          {entry.kind === 'code' ? (
+                            <span className="h-2 w-2 shrink-0 rounded-sm" style={{ backgroundColor: entry.color }} />
+                          ) : (
+                            <span className="shrink-0 not-italic text-slate-400">✎</span>
+                          )}
+                          <span className="truncate">{entry.label}</span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                  <div data-bars-index={i} className="relative shrink-0" style={{ width: MAX_LANES * LANE_WIDTH }}>
+                    {paragraphMargin.bars.map((bar) => {
+                      const box = barBoxes.get(`${i}:${bar.key}`)
+                      if (!box) return null
+                      const isHovered = hovered.includes(bar.key)
+                      return (
+                        <div
+                          key={bar.key}
+                          className="absolute rounded-full"
+                          style={{
+                            top: box.top,
+                            height: box.height,
+                            left: bar.lane * LANE_WIDTH,
+                            width: isHovered ? 4 : 3,
+                            opacity: hovered.length === 0 || isHovered ? 0.9 : 0.35,
+                            // A note's bar is dotted, a code's solid.
+                            background:
+                              bar.kind === 'note'
+                                ? `repeating-linear-gradient(${bar.color} 0 4px, transparent 4px 7px)`
+                                : bar.color
+                          }}
+                        />
+                      )
+                    })}
+                  </div>
+                </>
+              )}
+              <p data-paragraph-index={i} className={showMargin ? 'min-w-0 flex-1' : undefined}>
                 {runs.map((run, runIndex) => {
                   const isActive = run.codingIds.includes(ACTIVE_MARKER)
                   const realCodingIds = run.codingIds.filter((id) => id !== ACTIVE_MARKER)
@@ -209,6 +485,10 @@ function DocumentReader(): JSX.Element {
                       ? codingsWithSegments.find((c) => c.coding.id === realCodingIds[0])
                       : undefined
                   const color = primaryEntry ? codeById.get(primaryEntry.coding.codeId)?.color : undefined
+                  const hoveredId = realCodingIds.find((id) => hovered.includes(id))
+                  const hoveredColor = hoveredId
+                    ? codeById.get(codingsWithSegments.find((c) => c.coding.id === hoveredId)?.coding.codeId ?? '')?.color
+                    : undefined
                   const title =
                     realCodingIds.length > 0
                       ? realCodingIds
@@ -224,7 +504,12 @@ function DocumentReader(): JSX.Element {
                     <mark
                       key={runIndex}
                       data-active-span={isActive || undefined}
-                      style={{ backgroundColor: color ? `${color}55` : isActive ? '#fde68a80' : undefined }}
+                      style={{
+                        backgroundColor: color ? `${color}55` : isActive ? '#fde68a80' : undefined,
+                        ...(hoveredColor && !isActive ? { outline: `2px solid ${hoveredColor}`, outlineOffset: 1 } : {})
+                      }}
+                      onMouseEnter={() => realCodingIds.length > 0 && setHovered(realCodingIds)}
+                      onMouseLeave={() => realCodingIds.length > 0 && setHovered([])}
                       className={`cursor-pointer rounded-sm ${
                         isActive ? 'outline-dashed outline-2 outline-amber-500 outline-offset-1' : ''
                       }`}

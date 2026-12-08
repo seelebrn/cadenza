@@ -21,6 +21,7 @@ describe('renderReportToDocx', () => {
         { kind: 'paragraph', text: 'A label', style: 'label' },
         { kind: 'paragraph', text: 'A prompt', style: 'prompt' },
         { kind: 'paragraph', text: 'An intro', style: 'intro' },
+        { kind: 'paragraph', lead: 'Note: ', text: 'A led paragraph' },
         { kind: 'table', headers: ['A', 'B'], rows: [['1', '2']] }
       ]
     }

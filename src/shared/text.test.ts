@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { getParagraphStartOffsets, getSurroundingWords, joinParagraphs, splitIntoParagraphs } from './text'
+import { getParagraphStartOffsets, getSurroundingWords, joinParagraphs, quoteInContext, splitIntoParagraphs } from './text'
 
 describe('joinParagraphs', () => {
   it('joins with a blank line between paragraphs', () => {
@@ -34,6 +34,17 @@ describe('splitIntoParagraphs', () => {
 })
 
 describe('getSurroundingWords', () => {
+  it('stays within the paragraphs the passage starts and ends in', () => {
+    const full = joinParagraphs(['Question before?', 'one two SEGMENT three four', 'Next question?'])
+    const start = full.indexOf('SEGMENT')
+    expect(getSurroundingWords(full, start, start + 7, 5)).toEqual({ before: 'one two', after: 'three four' })
+    // A passage at a paragraph's very edge gets no context from the neighbor.
+    const p2 = full.indexOf('one')
+    expect(getSurroundingWords(full, p2, p2 + 3, 5).before).toBe('')
+    const end = full.indexOf('four') + 4
+    expect(getSurroundingWords(full, end - 4, end, 5).after).toBe('')
+  })
+
   it('returns the requested word count on each side', () => {
     const full = 'one two three four five SEGMENT six seven eight nine ten'
     const start = full.indexOf('SEGMENT')
@@ -84,5 +95,16 @@ describe('getParagraphStartOffsets', () => {
 
   it('an empty paragraph list returns an empty offsets list', () => {
     expect(getParagraphStartOffsets([])).toEqual([])
+  })
+})
+
+describe('quoteInContext', () => {
+  const full = joinParagraphs(['Asked?', 'a b c d SEGMENT, e f g h', 'Next?'])
+  const start = full.indexOf('SEGMENT')
+  it('brackets the quote, marks a cut with an ellipsis, no space before punctuation', () => {
+    expect(quoteInContext(full, start, start + 7, 'SEGMENT', 2)).toBe('…c d [SEGMENT], e f…')
+  })
+  it('no ellipsis where the paragraph itself ends', () => {
+    expect(quoteInContext(full, start, start + 7, 'SEGMENT', 10)).toBe('a b c d [SEGMENT], e f g h')
   })
 })

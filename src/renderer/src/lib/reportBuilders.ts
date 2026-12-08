@@ -13,7 +13,7 @@ import type { TreeNode } from './codebookTree'
 import { buildClusterTree } from './clusterTree'
 import type { ClusterTreeNode } from './clusterTree'
 import { retrieveByCode } from '@shared/retrieval'
-import { getParagraphStartOffsets, getSurroundingWords, joinParagraphs } from '@shared/text'
+import { getParagraphStartOffsets, joinParagraphs, quoteInContext } from '@shared/text'
 import { getCases, getCodeCaseMatrix } from '@shared/comparison'
 import { getCodeCooccurrenceMatrix } from '@shared/cooccurrence'
 import { flattenCodeTree } from '@shared/codeTree'
@@ -114,9 +114,7 @@ function indentedName(name: string, depth: number): string {
 
 function quoteBlock(fullText: string | null, start: number, end: number, quote: string, contextWords: number): ReportBlock {
   if (contextWords > 0 && fullText !== null) {
-    const ctx = getSurroundingWords(fullText, start, end, contextWords)
-    const text = [ctx.before, `[${quote}]`, ctx.after].filter(Boolean).join(' ')
-    return { kind: 'paragraph', text, style: 'quote' }
+    return { kind: 'paragraph', text: quoteInContext(fullText, start, end, quote, contextWords), style: 'quote' }
   }
   return { kind: 'paragraph', text: quote, style: 'quote' }
 }
@@ -172,10 +170,10 @@ function buildCodebookSection(
     note.attachedTo.kind === 'segment' ? note.attachedTo.segmentId : null
   function inlineNote(note: NoteRecord): void {
     if (note.question && note.question.trim() !== clusterQuestion) {
-      blocks.push({ kind: 'paragraph', text: `${t.notePrefix}${t.questionPrefix}${note.question}` })
+      blocks.push({ kind: 'paragraph', lead: t.notePrefix, text: `${t.questionPrefix}${note.question}` })
       blocks.push({ kind: 'paragraph', text: note.answer })
     } else {
-      blocks.push({ kind: 'paragraph', text: `${t.notePrefix}${note.answer}` })
+      blocks.push({ kind: 'paragraph', lead: t.notePrefix, text: note.answer })
     }
   }
   /** Places, and removes from the pending ones, the notes on these
@@ -629,8 +627,7 @@ function draftQuoteBlock(ctx: DraftContext, q: DraftQuote): ReportBlock {
   const fullText = ctx.documentTextById.get(q.documentId)
   let body = q.text
   if (ctx.options.contextWords > 0 && fullText !== undefined) {
-    const around = getSurroundingWords(fullText, q.start, q.end, ctx.options.contextWords)
-    body = [around.before && `…${around.before}`, `[${q.text}]`, around.after && `${around.after}…`].filter(Boolean).join(' ')
+    body = quoteInContext(fullText, q.start, q.end, q.text, ctx.options.contextWords)
   }
   const starts = ctx.paragraphStartsById.get(q.documentId)
   let ref = ''

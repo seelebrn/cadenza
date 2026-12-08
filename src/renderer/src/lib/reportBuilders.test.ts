@@ -279,17 +279,17 @@ describe('buildProjectReport', () => {
       { kind: 'paragraph', text: 'Fatigue', style: 'label' },
       { kind: 'paragraph', text: 'first', style: 'quote' },
       { kind: 'paragraph', text: 'Camille', style: 'meta' },
-      { kind: 'paragraph', text: 'Analytic note: On first.' },
+      { kind: 'paragraph', lead: 'Analytic note: ', text: 'On first.' },
       { kind: 'paragraph', text: 'second', style: 'quote' },
       { kind: 'paragraph', text: 'Camille', style: 'meta' },
-      { kind: 'paragraph', text: 'Analytic note: Q: Why?' },
+      { kind: 'paragraph', lead: 'Analytic note: ', text: 'Q: Why?' },
       { kind: 'paragraph', text: 'Loose.' },
       { kind: 'heading', level: 3, text: 'Unfiled notes' },
-      { kind: 'paragraph', text: 'Analytic note: Unfiled.' }
+      { kind: 'paragraph', lead: 'Analytic note: ', text: 'Unfiled.' }
     ])
     // Without quotes, the note still follows the code applied to its passage.
     const bare = buildProjectReport(data, { ...NONE, includeCodes: true, includeNotes: true })
-    const texts = bare.blocks.map((b) => (b.kind === 'table' ? '' : b.text))
+    const texts = bare.blocks.map((b) => (b.kind === 'table' ? '' : b.kind === 'paragraph' ? `${b.lead ?? ''}${b.text}` : b.text))
     expect(texts.indexOf('Analytic note: On first.')).toBe(texts.indexOf('Fatigue') + 1)
   })
 
@@ -314,7 +314,7 @@ describe('buildProjectReport', () => {
       { kind: 'paragraph', text: 'Camille', style: 'meta' },
       { kind: 'paragraph', text: 'first one here second', style: 'quote' },
       { kind: 'paragraph', text: 'Camille', style: 'meta' },
-      { kind: 'paragraph', text: 'Analytic note: Across.' }
+      { kind: 'paragraph', lead: 'Analytic note: ', text: 'Across.' }
     ])
   })
 
@@ -333,7 +333,7 @@ describe('buildProjectReport', () => {
       notes: [makeNote('n1', { question: 'Why?', answer: 'Because.' }), makeNote('n2', { question: 'How?', answer: 'So.' })]
     })
     const report = buildProjectReport(data, { ...NONE, includeCodes: true, includeNotes: true })
-    const texts = report.blocks.map((b) => (b.kind === 'table' ? '' : b.text))
+    const texts = report.blocks.map((b) => (b.kind === 'table' ? '' : b.kind === 'paragraph' ? `${b.lead ?? ''}${b.text}` : b.text))
     expect(texts).toContain('Analytic note: Because.')
     expect(texts).toContain('Analytic note: Q: How?')
   })
@@ -435,7 +435,7 @@ describe('buildResultsDraftReport', () => {
 
   it('by theme: context words wrap the quote, the coded part in brackets', () => {
     const report = buildResultsDraftReport(twoCaseData(), { ...DRAFT_NONE, contextWords: 2, quotesPerCase: 1 })
-    expect(textsOf(report, 'quote')[0]).toBe('“[first] one here…” (§1)')
+    expect(textsOf(report, 'quote')[0]).toBe('“[first] one here” (§1)')
   })
 
   it('by theme: a parent with nothing of its own is a bare part title; an empty leaf says so', () => {

@@ -9,11 +9,13 @@
 // writer is meant to replace, highlighted so it can't be missed in Word.
 // intro: a short framing text under a heading (a cluster's definition), set
 // apart from the writer's notes and the quotes.
+// lead: a few words in bold opening the paragraph ("Analytic note: "),
+// so a note stands out from the quotes around it.
 export type ReportBlockStyle = 'normal' | 'quote' | 'meta' | 'label' | 'prompt' | 'intro'
 
 export type ReportBlock =
   | { kind: 'heading'; level: 1 | 2 | 3 | 4; text: string; color?: string }
-  | { kind: 'paragraph'; text: string; style?: ReportBlockStyle }
+  | { kind: 'paragraph'; text: string; style?: ReportBlockStyle; lead?: string }
   | { kind: 'table'; headers: string[]; rows: string[][] }
 
 export interface Report {
@@ -71,7 +73,8 @@ function renderBlockToHtml(block: ReportBlock): string {
   }
   if (block.kind === 'paragraph') {
     const cls = block.style && block.style !== 'normal' ? ` class="${block.style}"` : ''
-    return `<p${cls}>${escapeHtml(block.text)}</p>`
+    const lead = block.lead ? `<strong>${escapeHtml(block.lead)}</strong>` : ''
+    return `<p${cls}>${lead}${escapeHtml(block.text)}</p>`
   }
   const headerRow = `<tr>${block.headers.map((h) => `<th>${escapeHtml(h)}</th>`).join('')}</tr>`
   const bodyRows = block.rows

@@ -20,6 +20,14 @@ short, user-facing version — see `DEVLOG.md` for the full narrated development
   cluster close the section. In a question-cluster, an answer doesn't repeat the question. A note's
   passage now always comes before the note, with its source (in the notes-only export too), and in a
   project without codes the section is simply called "Notes".
+- **In exports, "Analytic note:" is in bold**, so a note stands out from the quotes around it.
+
+### Fixed
+- **The context words around an exported quote no longer spill into the next paragraph**, which put
+  the interviewer's following question inside the interviewee's quote. The context now stays within
+  the passage's own paragraph(s), shows "…" only where it was cut, and leaves no space before a
+  comma or period right after the coded part ("[…], and"). The same applies to the context shown
+  in the code and note windows.
 
 ## [0.9.1] - 2026-12-07
 

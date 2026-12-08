@@ -59,7 +59,8 @@ function blockToDocxElement(block: ReportBlock): Paragraph | Table {
         children: [new TextRun({ text: block.text, color: META_COLOR, size: META_SIZE_HALF_POINTS })]
       })
     }
-    return new Paragraph({ spacing: { after: PARAGRAPH_AFTER }, children: [new TextRun({ text: block.text })] })
+    const lead = block.lead ? [new TextRun({ text: block.lead, bold: true })] : []
+    return new Paragraph({ spacing: { after: PARAGRAPH_AFTER }, children: [...lead, new TextRun({ text: block.text })] })
   }
 
   // Table.

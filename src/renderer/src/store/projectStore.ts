@@ -18,6 +18,7 @@ import {
   ensureSegment as ensureSegmentOp,
   mergeCodes as mergeCodesOp,
   removeCoding as removeCodingOp,
+  moveSegment as moveSegmentOp,
   renameCode as renameCodeOp,
   reparentCode as reparentCodeOp,
   setCodeColor as setCodeColorOp,
@@ -168,6 +169,8 @@ interface ProjectState {
   mergeCodes: (sourceId: string, targetId: string) => void
   applyCodeToSelection: (documentId: string, start: number, end: number, text: string, codeId: string) => void
   removeCoding: (codingId: string) => void
+  /** "Adjust the passage": moves a segment, with all that's attached to it. */
+  moveSegment: (segmentId: string, documentId: string, start: number, end: number, text: string) => void
 
   // Notes / memos
   addNote: (
@@ -706,6 +709,9 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   },
 
   removeCoding: (codingId) => get().updateProject((data) => removeCodingOp(data, codingId)),
+
+  moveSegment: (segmentId, documentId, start, end, text) =>
+    get().updateProject((data) => moveSegmentOp(data, segmentId, { documentId, start, end, text })),
 
   addNote: (attachedTo, question, answer, tags, noteCategoryId) =>
     get().updateProject(

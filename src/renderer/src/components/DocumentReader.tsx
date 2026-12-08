@@ -1,4 +1,12 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent
+} from 'react'
 import { useProjectStore } from '../store/projectStore'
 import { useWorkspaceUiStore } from '../store/workspaceUiStore'
 import { computeParagraphRuns, type CodingWithSegment } from '@shared/highlightRuns'
@@ -6,6 +14,7 @@ import { getParagraphStartOffsets, joinParagraphs } from '@shared/text'
 import { resolveSelectionOffsets } from '../lib/selection'
 import CaseAttributes from './CaseAttributes'
 import { buildCodingMargin, MAX_LANES, type MarginEntry } from '../lib/codingMargin'
+import PassageMenu, { type MenuPassage } from './PassageMenu'
 
 // A synthetic id standing in for "the current active span" wherever a real
 // Coding/Segment id is expected, so it can ride through the same
@@ -86,6 +95,7 @@ function DocumentReader(): JSX.Element {
   const notes = useProjectStore((s) => s.data?.notes ?? [])
   const editParagraph = useProjectStore((s) => s.editParagraph)
   const renameDocument = useProjectStore((s) => s.renameDocument)
+  const moveSegment = useProjectStore((s) => s.moveSegment)
   const activeSpan = useWorkspaceUiStore((s) => s.activeSpan)
   const setActiveSpan = useWorkspaceUiStore((s) => s.setActiveSpan)
   const clearActiveSpan = useWorkspaceUiStore((s) => s.clear)
@@ -109,6 +119,12 @@ function DocumentReader(): JSX.Element {
    * of their paragraph's bar column — measured from the rendered text. */
   const [barBoxes, setBarBoxes] = useState<Map<string, { top: number; height: number }>>(new Map())
   const [layoutTick, setLayoutTick] = useState(0)
+  /** The passage menu, where it was opened (window coordinates). */
+  const [menu, setMenu] = useState<{ passage: MenuPassage; codingIds: string[]; x: number; y: number } | null>(null)
+  /** The "Code…" button beside a fresh selection, in px within the reader. */
+  const [selectionButton, setSelectionButton] = useState<{ x: number; y: number } | null>(null)
+  /** "Adjust the passage": the segment waiting for its new extent. */
+  const [adjusting, setAdjusting] = useState<string | null>(null)
 
   const paragraphStartOffsets = useMemo(
     () => (document ? getParagraphStartOffsets(document.paragraphs) : []),
@@ -266,17 +282,57 @@ function DocumentReader(): JSX.Element {
     return () => cancelAnimationFrame(frame)
   }, [pendingReveal, document, activeSpan, paragraphStartOffsets, consumeReveal])
 
-  function handleMouseUp(): void {
+  function handleMouseUp(e: ReactMouseEvent<HTMLDivElement>): void {
     if (!document || editingParagraphIndex !== null) return
+    // The second click of a double-click on a coded passage selects a word
+    // natively; the double-click opens the passage menu instead.
+    if (e.detail > 1 && (e.target as HTMLElement).closest('mark[data-coded]')) {
+      window.getSelection()?.removeAllRanges()
+      return
+    }
     const resolved = resolveSelectionOffsets(paragraphStartOffsets)
     if (!resolved) return
     const text = joinParagraphs(document.paragraphs).slice(resolved.start, resolved.end)
     if (!text.trim()) return
-    setActiveSpan({ documentId: document.id, start: resolved.start, end: resolved.end, text })
+    const span = { documentId: document.id, start: resolved.start, end: resolved.end, text }
+    if (adjusting) {
+      moveSegment(adjusting, span.documentId, span.start, span.end, span.text)
+      setAdjusting(null)
+      setActiveSpan(span)
+      window.getSelection()?.removeAllRanges()
+      return
+    }
+    // The "Code…" button goes where the selection ends.
+    const rects = window.getSelection()?.getRangeAt(0).getClientRects()
+    const last = rects && rects.length > 0 ? rects[rects.length - 1] : null
+    const box = containerRef.current?.getBoundingClientRect()
+    setSelectionButton(last && box ? { x: last.right - box.left, y: last.bottom - box.top } : null)
+    setActiveSpan(span)
     // Clear the native browser selection — our own rendered highlight (below)
     // takes over as the persistent visual marker for the active span.
     window.getSelection()?.removeAllRanges()
   }
+
+  function openMenu(passage: MenuPassage, codingIds: string[], x: number, y: number): void {
+    window.getSelection()?.removeAllRanges()
+    setSelectionButton(null)
+    setActiveSpan(passage)
+    setMenu({ passage, codingIds, x, y })
+  }
+
+  // The selection's button goes once that selection is no longer the one
+  // being worked on; Escape cancels an adjustment.
+  useEffect(() => {
+    if (!activeSpan) setSelectionButton(null)
+  }, [activeSpan])
+  useEffect(() => {
+    if (!adjusting) return
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') setAdjusting(null)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [adjusting])
 
   function startEditingParagraph(index: number): void {
     if (!document) return
@@ -308,10 +364,42 @@ function DocumentReader(): JSX.Element {
   return (
     <div
       ref={containerRef}
-      className="mx-auto px-8 py-8"
+      className="relative mx-auto px-8 py-8"
       style={{ maxWidth: showMargin ? READER_WIDTH + marginWidth + MAX_LANES * LANE_WIDTH + 16 : READER_WIDTH }}
       onMouseUp={handleMouseUp}
     >
+      {adjusting && (
+        <div className="sticky top-2 z-20 mb-3 flex items-center justify-between gap-3 rounded border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 shadow-sm">
+          <span>Select the passage's new extent in the text — its codes and notes will follow.</span>
+          <button className="shrink-0 font-medium hover:underline" onMouseUp={(e) => e.stopPropagation()} onClick={() => setAdjusting(null)}>
+            Cancel (Esc)
+          </button>
+        </div>
+      )}
+      {selectionButton && activeSpan && !menu && !adjusting && (
+        <button
+          className="absolute z-20 rounded border border-slate-300 bg-white px-2 py-0.5 text-xs font-medium text-slate-700 shadow hover:bg-slate-50"
+          style={{ left: selectionButton.x, top: selectionButton.y + 4 }}
+          title="Code this selection, add a note, copy it…"
+          onMouseUp={(e) => e.stopPropagation()}
+          onClick={(e) => openMenu(activeSpan, [], e.clientX, e.clientY)}
+        >
+          Code…
+        </button>
+      )}
+      {menu && (
+        <PassageMenu
+          passage={menu.passage}
+          codingIds={menu.codingIds}
+          x={menu.x}
+          y={menu.y}
+          onClose={() => setMenu(null)}
+          onAdjust={(segmentId) => {
+            setMenu(null)
+            setAdjusting(segmentId)
+          }}
+        />
+      )}
       {isEditingTitle ? (
         <input
           autoFocus
@@ -426,13 +514,15 @@ function DocumentReader(): JSX.Element {
                           } ${entry.kind === 'note' ? 'italic' : ''}`}
                           title={
                             entry.kind === 'code'
-                              ? `${entry.label} — click to select the passage, right-click or double-click to open the code`
+                              ? `${entry.label} — click to select the passage, double-click for its menu, right-click to open the code`
                               : `Note: ${entry.label} — click or right-click to open it`
                           }
                           onMouseEnter={() => setHovered([entry.key])}
                           onMouseLeave={() => setHovered([])}
                           onClick={() => (entry.kind === 'code' ? selectEntry(entry) : setInspectedNoteId(entry.refId))}
-                          onDoubleClick={() => entry.kind === 'code' && setInspectedCodeId(entry.refId)}
+                          onDoubleClick={(e) =>
+                            entry.kind === 'code' && openMenu(entry.segment, [entry.key], e.clientX, e.clientY)
+                          }
                           // Right-click opens the code or note, as on the board.
                           onContextMenu={(e) => {
                             e.preventDefault()
@@ -503,13 +593,14 @@ function DocumentReader(): JSX.Element {
                             return c ? codeById.get(c.coding.codeId)?.name : undefined
                           })
                           .filter(Boolean)
-                          .join(', ')
+                          .join(', ') + ' — double-click for the menu (add, remove, note…), right-click to open the code'
                       : 'Click to add codes/items/notes — click again to cancel'
 
                   return (
                     <mark
                       key={runIndex}
                       data-active-span={isActive || undefined}
+                      data-coded={primaryEntry ? true : undefined}
                       style={{
                         backgroundColor: color ? `${color}55` : isActive ? '#fde68a80' : undefined,
                         ...(hoveredColor && !isActive ? { outline: `2px solid ${hoveredColor}`, outlineOffset: 1 } : {})
@@ -522,6 +613,7 @@ function DocumentReader(): JSX.Element {
                       title={title}
                       onClick={(e) => {
                         e.stopPropagation()
+                        setSelectionButton(null)
                         if (primaryEntry) {
                           // Re-activate this exact segment: shows what's already
                           // on it (via the codebook/notes panels) *and* re-arms
@@ -539,12 +631,11 @@ function DocumentReader(): JSX.Element {
                       }}
                       onDoubleClick={(e) => {
                         e.stopPropagation()
-                        // Multiple codes can share a run (see `title` above,
-                        // which lists them all) — opens the first one, same
-                        // convention as which code's color/title wins here.
-                        if (primaryEntry) setInspectedCodeId(primaryEntry.coding.codeId)
+                        // The menu acts on the run's first passage (the one
+                        // whose color shows) and lists every code on the spot.
+                        if (primaryEntry) openMenu(primaryEntry.segment, realCodingIds, e.clientX, e.clientY)
                       }}
-                      // Right-click does the same, as on the board.
+                      // Right-click opens the code, as on the board.
                       onContextMenu={(e) => {
                         if (!primaryEntry) return
                         e.preventDefault()

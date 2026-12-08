@@ -199,6 +199,43 @@ export function applyCodeToSelection(data: ProjectData, input: ApplyCodeInput): 
   return { ...withSegment, codings: [...withSegment.codings, coding] }
 }
 
+/** Moves a coded passage to new bounds ("adjust the passage"): everything
+ * attached to it — its codings, notes, cluster filings, board cards —
+ * follows. If a passage with exactly the new bounds already exists, the two
+ * merge into it (a code on both is kept once). */
+export function moveSegment(data: ProjectData, segmentId: string, span: SegmentSpan): ProjectData {
+  const segment = data.segments.find((s) => s.id === segmentId)
+  if (!segment || segment.documentId !== span.documentId) return data
+  if (segment.start === span.start && segment.end === span.end) return data
+  const target = data.segments.find(
+    (s) => s.id !== segmentId && s.documentId === span.documentId && s.start === span.start && s.end === span.end
+  )
+  if (!target) {
+    return {
+      ...data,
+      segments: data.segments.map((s) => (s.id === segmentId ? { ...s, start: span.start, end: span.end, text: span.text } : s))
+    }
+  }
+  const targetCodes = new Set(data.codings.filter((c) => c.segmentId === target.id).map((c) => c.codeId))
+  const repoint = (id: string): string => (id === segmentId ? target.id : id)
+  return {
+    ...data,
+    segments: data.segments.filter((s) => s.id !== segmentId),
+    codings: data.codings
+      .filter((c) => !(c.segmentId === segmentId && targetCodes.has(c.codeId)))
+      .map((c) => (c.segmentId === segmentId ? { ...c, segmentId: target.id } : c)),
+    notes: data.notes.map((n) =>
+      n.attachedTo.kind === 'segment' && n.attachedTo.segmentId === segmentId
+        ? { ...n, attachedTo: { kind: 'segment', segmentId: target.id } }
+        : n
+    ),
+    categories: data.categories.map((cat) =>
+      cat.segmentIds.includes(segmentId) ? { ...cat, segmentIds: [...new Set(cat.segmentIds.map(repoint))] } : cat
+    ),
+    boardItems: data.boardItems.map((bi) => (bi.refType === 'segment' && bi.refId === segmentId ? { ...bi, refId: target.id } : bi))
+  }
+}
+
 /** Removes a single coding (not the code itself), pruning the segment if
  * nothing else references it. */
 export function removeCoding(data: ProjectData, codingId: string): ProjectData {

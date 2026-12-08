@@ -5,6 +5,7 @@ import {
   deleteCode,
   ensureSegment,
   mergeCodes,
+  moveSegment,
   pruneOrphanSegment,
   removeCoding,
   renameCode,
@@ -44,6 +45,50 @@ function makeData(overrides: Partial<ProjectData> = {}): ProjectData {
     ...overrides
   } as ProjectData
 }
+
+describe('moveSegment', () => {
+  it('moves the passage to its new bounds, keeping its codings', () => {
+    const data = makeData({
+      segments: [makeSegment('s1')],
+      codings: [{ id: 'c1', segmentId: 's1', codeId: 'a', createdAt: '0' }]
+    })
+    const next = moveSegment(data, 's1', { documentId: 'doc1', start: 0, end: 11, text: 'hello world' })
+    expect(next.segments).toEqual([makeSegment('s1', { end: 11, text: 'hello world' })])
+    expect(next.codings).toEqual(data.codings)
+  })
+
+  it('merges into a passage that already has the new bounds, a shared code kept once', () => {
+    const data = makeData({
+      segments: [makeSegment('s1'), makeSegment('s2', { end: 11, text: 'hello world' })],
+      codings: [
+        { id: 'c1', segmentId: 's1', codeId: 'a', createdAt: '0' },
+        { id: 'c2', segmentId: 's1', codeId: 'b', createdAt: '0' },
+        { id: 'c3', segmentId: 's2', codeId: 'a', createdAt: '0' }
+      ],
+      notes: [
+        { id: 'n1', question: null, answer: 'x', tags: [], noteCategoryId: null, attachedTo: { kind: 'segment', segmentId: 's1' }, createdAt: '0', updatedAt: '0' }
+      ],
+      categories: [
+        { id: 'k', kind: 'theme', name: 'K', color: '#000', definition: '', codeIds: [], noteIds: [], segmentIds: ['s1', 's2'], parentCategoryId: null, createdAt: '0' }
+      ]
+    })
+    const next = moveSegment(data, 's1', { documentId: 'doc1', start: 0, end: 11, text: 'hello world' })
+    expect(next.segments.map((s) => s.id)).toEqual(['s2'])
+    expect(next.codings.map((c) => [c.segmentId, c.codeId])).toEqual([
+      ['s2', 'b'],
+      ['s2', 'a']
+    ])
+    expect(next.notes[0].attachedTo).toEqual({ kind: 'segment', segmentId: 's2' })
+    expect(next.categories[0].segmentIds).toEqual(['s2'])
+  })
+
+  it('is a no-op for unchanged bounds, an unknown passage or another document', () => {
+    const data = makeData({ segments: [makeSegment('s1')] })
+    expect(moveSegment(data, 's1', { documentId: 'doc1', start: 0, end: 5, text: 'hello' })).toBe(data)
+    expect(moveSegment(data, 'zz', { documentId: 'doc1', start: 0, end: 3, text: 'hel' })).toBe(data)
+    expect(moveSegment(data, 's1', { documentId: 'doc2', start: 0, end: 3, text: 'hel' })).toBe(data)
+  })
+})
 
 describe('addCode', () => {
   it('creates a code with defaults for optional fields', () => {

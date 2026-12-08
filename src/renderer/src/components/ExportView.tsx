@@ -6,6 +6,7 @@ import type { ReportLanguage, ResultsDraftAxis } from '../lib/reportBuilders'
 import FeedbackLink from './FeedbackLink'
 import { EMPTY_PASSAGE_QUERY, queryPassages } from '@shared/retrieval'
 import { buildPassageSheet, buildQuerySheet } from '@shared/spreadsheet'
+import { getAttributeNames } from '@shared/documentOps'
 
 const FORMATS: { value: ReportExportFormat; label: string }[] = [
   { value: 'docx', label: 'Word (.docx)' },
@@ -21,8 +22,8 @@ const LANGUAGES: { value: ReportLanguage; label: string }[] = [
 const DRAFT_AXES: { value: ResultsDraftAxis; label: string; hint: string }[] = [
   {
     value: 'theme',
-    label: 'By theme',
-    hint: 'One section per cluster, its quotes grouped by interview — Reflexive TA, IPA.'
+    label: 'By cluster',
+    hint: 'One section per cluster, its quotes item by item, signed with who said them — Reflexive TA, IPA.'
   },
   {
     value: 'case',
@@ -62,9 +63,12 @@ function ExportView(): JSX.Element | null {
 
   const [draftAxis, setDraftAxis] = useState<ResultsDraftAxis>('theme')
   const [draftIncludeNotes, setDraftIncludeNotes] = useState(true)
-  const [draftIncludeCounts, setDraftIncludeCounts] = useState(true)
   const [draftContextWords, setDraftContextWords] = useState(0)
-  const [draftQuotesPerCase, setDraftQuotesPerCase] = useState(3)
+  const [draftQuotesPerItem, setDraftQuotesPerItem] = useState(3)
+  const [draftItemsPerCluster, setDraftItemsPerCluster] = useState(0)
+  const [draftItemOrder, setDraftItemOrder] = useState<'shared' | 'cluster'>('cluster')
+  // Case attributes signing each quote, after the interviewee's name.
+  const [draftSignature, setDraftSignature] = useState<string[]>([])
 
   // The exported document's own wording; the data stays as written.
   const [language, setLanguage] = useState<ReportLanguage>(() =>
@@ -83,6 +87,7 @@ function ExportView(): JSX.Element | null {
   if (!data) return null
 
   const comparisonAvailable = hasComparisonData(data)
+  const attributeNames = getAttributeNames(data)
   const nothingSelected =
     mode === 'standard' && !includeCodes && !includeNotes && !includeComparison && !includeCooccurrence
 
@@ -107,9 +112,11 @@ function ExportView(): JSX.Element | null {
               axis: draftAxis,
               language,
               includeNotes: draftIncludeNotes,
-              includeCounts: draftIncludeCounts,
               contextWords: Math.max(0, draftContextWords),
-              quotesPerCase: Math.max(0, draftQuotesPerCase)
+              quotesPerItem: Math.max(0, draftQuotesPerItem),
+              itemsPerCluster: Math.max(0, draftItemsPerCluster),
+              itemOrder: draftItemOrder,
+              signatureAttributes: attributeNames.filter((name) => draftSignature.includes(name))
             })
       const savedPath = await window.api.export.report(report, format, data.name)
       setStatus(savedPath ? `Exported to ${savedPath}` : null)
@@ -127,7 +134,7 @@ function ExportView(): JSX.Element | null {
       <p className="mb-4 text-sm text-slate-500">
         {mode === 'standard'
           ? 'Pick what to include — everything checked below lands in one document.'
-          : 'A skeleton to write into, organized around one axis: a few quotes per interview with their paragraph number, your own notes kept apart, and a highlighted spot for the interpretation only you can write.'}
+          : 'The skeleton of a results section, organized around one axis: a table of participants, an overview of the clusters, then a few signed quotes per item with your notes under them, and highlighted spots for what only you can write.'}
       </p>
 
       <div className="mb-4 flex gap-1 rounded border border-slate-200 bg-slate-50 p-1 text-sm">
@@ -173,27 +180,74 @@ function ExportView(): JSX.Element | null {
                 checked={draftIncludeNotes}
                 onChange={(e) => setDraftIncludeNotes(e.target.checked)}
               />
-              Include my analytic notes (shown separately from the quotes)
+              Include my analytic notes (each under the quote it is on)
             </label>
-            <label className="mt-1.5 flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={draftIncludeCounts}
-                onChange={(e) => setDraftIncludeCounts(e.target.checked)}
-              />
-              Show a plain excerpt/case count per section
-            </label>
+            {draftAxis !== 'case' && (
+              <>
+                <label className="mt-2.5 flex items-center gap-2 text-sm">
+                  Items illustrated per cluster:
+                  <input
+                    type="number"
+                    min={0}
+                    className="w-16 rounded border border-slate-300 px-1.5 py-0.5"
+                    value={draftItemsPerCluster}
+                    onChange={(e) => setDraftItemsPerCluster(Number(e.target.value))}
+                  />
+                  <span className="text-xs text-slate-400">(0 = all; the others are just named)</span>
+                </label>
+                <label className="mt-1.5 flex items-center gap-2 text-sm">
+                  Order items:
+                  <select
+                    className="rounded border border-slate-300 px-1.5 py-0.5"
+                    value={draftItemOrder}
+                    onChange={(e) => setDraftItemOrder(e.target.value as 'shared' | 'cluster')}
+                  >
+                    <option value="cluster">as filed in the cluster</option>
+                    <option value="shared">most shared first (found in the most interviews)</option>
+                  </select>
+                </label>
+              </>
+            )}
             <label className="mt-2.5 flex items-center gap-2 text-sm">
-              Quotes per interview in each section:
+              {draftAxis === 'case' ? 'Quotes per cluster in each interview:' : 'Quotes per item:'}
               <input
                 type="number"
                 min={0}
                 className="w-16 rounded border border-slate-300 px-1.5 py-0.5"
-                value={draftQuotesPerCase}
-                onChange={(e) => setDraftQuotesPerCase(Number(e.target.value))}
+                value={draftQuotesPerItem}
+                onChange={(e) => setDraftQuotesPerItem(Number(e.target.value))}
               />
-              <span className="text-xs text-slate-400">(0 = all; the total is always shown)</span>
+              <span className="text-xs text-slate-400">(0 = all; spread across interviews)</span>
             </label>
+            {draftAxis !== 'case' && (
+              <div className="mt-2.5 text-sm">
+                Sign each quote with the interviewee's name
+                {attributeNames.length > 0 ? ', followed by:' : '.'}
+                {attributeNames.length > 0 ? (
+                  <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
+                    {attributeNames.map((name) => (
+                      <label key={name} className="flex items-center gap-1.5 text-xs text-slate-600">
+                        <input
+                          type="checkbox"
+                          checked={draftSignature.includes(name)}
+                          onChange={(e) =>
+                            setDraftSignature((prev) =>
+                              e.target.checked ? [...prev, name] : prev.filter((n) => n !== name)
+                            )
+                          }
+                        />
+                        {name}
+                      </label>
+                    ))}
+                  </div>
+                ) : (
+                  <span className="block text-xs text-slate-400">
+                    Add case attributes (age, role…) at the top of each document to add them to the signature and to
+                    the table of participants.
+                  </span>
+                )}
+              </div>
+            )}
             <label className="mt-1.5 flex items-center gap-2 text-xs text-slate-500">
               Words of surrounding context per quote:
               <input

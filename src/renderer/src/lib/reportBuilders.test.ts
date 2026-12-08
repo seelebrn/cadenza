@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildProjectReport, buildResultsDraftReport, hasComparisonData } from './reportBuilders'
+import { buildProjectReport, buildResultsDraftReport, hasComparisonData, shortCaseNames } from './reportBuilders'
 import type { ProjectReportOptions, ResultsDraftOptions } from './reportBuilders'
 import type { CategoryRecord, CodeNode, DocumentRecord, NoteRecord, ProjectData, Segment } from '@shared/types'
 import type { Report, ReportBlockStyle } from '@shared/reportModel'
@@ -365,9 +365,8 @@ describe('buildProjectReport', () => {
 const DRAFT_NONE: ResultsDraftOptions = {
   axis: 'theme',
   includeNotes: false,
-  includeCounts: false,
   contextWords: 0,
-  quotesPerCase: 0
+  quotesPerItem: 0
 }
 
 /** The texts of a report's headings (style 'heading') or of its paragraphs
@@ -375,9 +374,23 @@ const DRAFT_NONE: ResultsDraftOptions = {
 function textsOf(report: Report, style: 'heading' | ReportBlockStyle): string[] {
   return report.blocks.flatMap((b) => {
     if (b.kind === 'heading') return style === 'heading' ? [b.text] : []
-    if (b.kind === 'paragraph') return b.style === style ? [b.text] : []
+    if (b.kind === 'paragraph') return (b.style ?? 'normal') === style ? [`${b.lead ?? ''}${b.text}`] : []
     return []
   })
+}
+
+/** The section headings only — the clusters' or cases', which carry a
+ * color — not the opening tables'. */
+function sectionHeadings(report: Report): string[] {
+  return report.blocks.flatMap((b) => (b.kind === 'heading' && b.color ? [b.text] : []))
+}
+
+/** The blocks after the opening tables (participants, overview). */
+function body(report: Report): Report['blocks'] {
+  const lastTable = report.blocks.map((b) => b.kind).lastIndexOf('table')
+  const afterTable = report.blocks[lastTable + 1]
+  const skip = afterTable?.kind === 'paragraph' && afterTable.style === 'meta' ? 2 : 1
+  return report.blocks.slice(lastTable + skip)
 }
 
 /** Two interviews; "Isolation" holds code a (and its child a1), both applied
@@ -407,103 +420,236 @@ function twoCaseData(overrides: Partial<ProjectData> = {}): ProjectData {
   })
 }
 
+describe('shortCaseNames', () => {
+  it('drops a trailing parenthesis and what comes before the last dash; duplicates keep their title', () => {
+    const names = shortCaseNames([
+      makeDoc('a', { title: 'Interview — Camille (ICU, 8 months)' }),
+      makeDoc('b', { title: 'Thomas' }),
+      makeDoc('c', { title: 'Group 1 - Parents' }),
+      makeDoc('d', { title: 'Group 2 - Parents' })
+    ])
+    expect([...names.values()]).toEqual(['Camille', 'Thomas', 'Group 1 - Parents', 'Group 2 - Parents'])
+  })
+})
+
 describe('buildResultsDraftReport', () => {
-  it('by theme: says so when there are no clusters yet', () => {
+  it('by cluster: says so when there are no clusters yet', () => {
     const report = buildResultsDraftReport(makeData(), DRAFT_NONE)
     expect(textsOf(report, 'meta')).toEqual(['No clusters yet — group codes and notes into clusters first.'])
   })
 
-  it('by theme: quotes grouped by interview in case order, each passage once, with its paragraph number', () => {
+  it('opens with a table of participants (short names, attributes) and an overview of the clusters', () => {
+    const data = twoCaseData({
+      documents: [
+        makeDoc('d1', { title: 'Interview — Camille (ICU)', importedAt: '0', attributes: { Age: '24', Unit: 'ICU' } }),
+        makeDoc('d2', { title: 'Thomas', importedAt: '1', attributes: { Unit: 'ER' } })
+      ],
+      categories: [
+        makeCategory('t1', { name: 'Isolation', definition: 'Working alone.' }),
+        makeCategory('t2', { name: 'Nights', parentCategoryId: 't1' })
+      ]
+    })
+    const report = buildResultsDraftReport(data, DRAFT_NONE)
+    expect(report.blocks.slice(0, 5)).toEqual([
+      { kind: 'heading', level: 2, text: 'Participants' },
+      { kind: 'paragraph', text: 'Who the interviews are with. Quotes below are signed with these names.', style: 'meta' },
+      {
+        kind: 'table',
+        headers: ['Interview', 'Document', 'Age', 'Unit'],
+        rows: [
+          ['Camille', 'Interview — Camille (ICU)', '24', 'ICU'],
+          ['Thomas', 'Thomas', '', 'ER']
+        ]
+      },
+      { kind: 'heading', level: 2, text: 'Overview of clusters' },
+      {
+        kind: 'table',
+        headers: ['Cluster', 'Definition'],
+        rows: [
+          ['1 Isolation', 'Working alone.'],
+          ['    1.1 Nights', '']
+        ]
+      }
+    ])
+  })
+
+  it('without case attributes, the participants table says how to add them', () => {
     const report = buildResultsDraftReport(twoCaseData(), DRAFT_NONE)
-    expect(textsOf(report, 'label')).toEqual(['Camille (3)', 'Thomas (1)'])
-    expect(textsOf(report, 'quote')).toEqual(['“first” (§1)', '“second” (§2)', '“third” (§3)', '“tired” (§1)'])
-    expect(textsOf(report, 'heading')).toEqual(['1 Isolation'])
+    expect(report.blocks[2]).toEqual({ kind: 'table', headers: ['Interview'], rows: [['Camille'], ['Thomas']] })
+    expect(textsOf(report, 'meta')[1]).toMatch(/^No case attributes yet/)
   })
 
-  it('by theme: keeps only the first quotes per interview, and says how many there are', () => {
-    const report = buildResultsDraftReport(twoCaseData(), { ...DRAFT_NONE, quotesPerCase: 2 })
-    expect(textsOf(report, 'label')).toEqual(['Camille (3, 2 shown)', 'Thomas (1)'])
-    expect(textsOf(report, 'quote')).toEqual(['“first” (§1)', '“second” (§2)', '“tired” (§1)'])
+  it('by cluster: quotes item by item, the item naming its interviews, each quote signed, between two prompts', () => {
+    const report = buildResultsDraftReport(twoCaseData(), DRAFT_NONE)
+    expect(body(report)).toEqual([
+      { kind: 'heading', level: 2, text: '1 Isolation', color: '#222' },
+      { kind: 'paragraph', text: '[To write: introduce this cluster in two or three sentences.]', style: 'prompt' },
+      { kind: 'paragraph', text: 'Fatigue — Camille, Thomas', style: 'label' },
+      { kind: 'paragraph', text: '“first” (Camille)', style: 'quote' },
+      { kind: 'paragraph', text: '“second” (Camille)', style: 'quote' },
+      { kind: 'paragraph', text: '“third” (Camille)', style: 'quote' },
+      { kind: 'paragraph', text: '“tired” (Thomas)', style: 'quote' },
+      { kind: 'paragraph', text: '[To write: what does this cluster contribute to the research question?]', style: 'prompt' }
+    ])
   })
 
-  it('by theme: a raw segment filed under the cluster surfaces like a coded one', () => {
+  it('by cluster: keeps the first quotes per item, taken in turn from each interview, and says how many there are', () => {
+    const report = buildResultsDraftReport(twoCaseData(), { ...DRAFT_NONE, quotesPerItem: 2 })
+    expect(textsOf(report, 'quote')).toEqual(['“first” (Camille)', '“tired” (Thomas)'])
+    expect(textsOf(report, 'meta')).toContain('2 of 4 quotes shown')
+  })
+
+  it('signs quotes with the picked case attributes, in order, skipping those a case lacks', () => {
+    const data = twoCaseData({
+      documents: [
+        makeDoc('d1', { title: 'Camille', importedAt: '0', paragraphs: ['first'], attributes: { Unit: 'ICU', Age: '24' } }),
+        makeDoc('d2', { title: 'Thomas', importedAt: '1', paragraphs: ['tired'], attributes: { Age: '30' } })
+      ],
+      segments: [
+        { id: 's1', documentId: 'd1', start: 0, end: 5, text: 'first' },
+        { id: 's4', documentId: 'd2', start: 0, end: 5, text: 'tired' }
+      ]
+    })
+    const report = buildResultsDraftReport(data, { ...DRAFT_NONE, signatureAttributes: ['Unit', 'Age'] })
+    expect(textsOf(report, 'quote')).toEqual(['“first” (Camille, ICU, 24)', '“tired” (Thomas, 30)'])
+  })
+
+  it('by cluster: a passage shown under one item is not repeated under the next; an unused item says so', () => {
+    const data = twoCaseData({
+      codes: [makeCode('a', { name: 'Fatigue' }), makeCode('b', { name: 'Evenings' }), makeCode('c', { name: 'Unused' })],
+      codings: [
+        { id: 'c1', segmentId: 's1', codeId: 'a', createdAt: '0' },
+        { id: 'c2', segmentId: 's1', codeId: 'b', createdAt: '0' }
+      ],
+      categories: [makeCategory('t1', { name: 'Isolation', codeIds: ['a', 'b', 'c'] })]
+    })
+    const texts = body(buildResultsDraftReport(data, DRAFT_NONE)).map((b) => (b.kind === 'paragraph' ? b.text : ''))
+    expect(texts.slice(2, 8)).toEqual([
+      'Fatigue — Camille',
+      '“first” (Camille)',
+      'Evenings — Camille',
+      '(its passages are quoted above)',
+      'Unused',
+      '(not yet applied to any passage)'
+    ])
+  })
+
+  it('items per cluster: keeps the most shared items, or the first filed, and names the others', () => {
+    const data = twoCaseData({
+      codes: [makeCode('a', { name: 'Alone' }), makeCode('b', { name: 'Both' }), makeCode('c', { name: 'Never' })],
+      codings: [
+        { id: 'c1', segmentId: 's1', codeId: 'a', createdAt: '0' },
+        { id: 'c2', segmentId: 's2', codeId: 'b', createdAt: '0' },
+        { id: 'c3', segmentId: 's4', codeId: 'b', createdAt: '0' }
+      ],
+      categories: [makeCategory('t1', { name: 'Isolation', codeIds: ['a', 'b', 'c'] })]
+    })
+    const shared = buildResultsDraftReport(data, { ...DRAFT_NONE, itemsPerCluster: 1, itemOrder: 'shared' })
+    expect(textsOf(shared, 'label')).toEqual(['Both — Camille, Thomas'])
+    expect(textsOf(shared, 'quote')).toEqual(['“second” (Camille)', '“tired” (Thomas)'])
+    expect(textsOf(shared, 'normal')).toEqual(['Other items: Alone (Camille); Never'])
+    const filed = buildResultsDraftReport(data, { ...DRAFT_NONE, itemsPerCluster: 2 })
+    expect(textsOf(filed, 'label')).toEqual(['Alone — Camille', 'Both — Camille, Thomas'])
+    expect(textsOf(filed, 'normal')).toEqual(['Other items: Never'])
+  })
+
+  it("leaves out the notes on passages not shown because of a limit, keeps the others", () => {
+    const data = twoCaseData({
+      codes: [makeCode('a', { name: 'Alone' }), makeCode('b', { name: 'Both' })],
+      codings: [
+        { id: 'c1', segmentId: 's1', codeId: 'a', createdAt: '0' },
+        { id: 'c2', segmentId: 's2', codeId: 'b', createdAt: '0' },
+        { id: 'c3', segmentId: 's3', codeId: 'b', createdAt: '0' }
+      ],
+      categories: [makeCategory('t1', { name: 'Isolation', codeIds: ['a', 'b'], noteIds: ['n1', 'n2', 'n3'] })],
+      notes: [
+        makeNote('n1', { attachedTo: { kind: 'segment', segmentId: 's1' }, answer: 'On a named item.', createdAt: '1' }),
+        makeNote('n2', { attachedTo: { kind: 'segment', segmentId: 's3' }, answer: 'On a hidden quote.', createdAt: '2' }),
+        makeNote('n3', { answer: 'On the project.', createdAt: '3' })
+      ]
+    })
+    const report = buildResultsDraftReport(data, {
+      ...DRAFT_NONE,
+      includeNotes: true,
+      itemsPerCluster: 1,
+      itemOrder: 'shared',
+      quotesPerItem: 1
+    })
+    expect(textsOf(report, 'quote')).toEqual(['“second” (Camille)'])
+    expect(textsOf(report, 'normal')).toEqual(['Other items: Alone (Camille)', 'Analytic note: On the project.'])
+  })
+
+  it('by cluster: a raw segment filed under the cluster comes under its own label', () => {
     const doc = makeDoc('d1', { title: 'Interview A', paragraphs: ['first segment second segment'] })
     const raw: Segment = { id: 's2', documentId: 'd1', start: 14, end: 20, text: 'second' }
     const data = makeData({ documents: [doc], segments: [raw], categories: [makeCategory('t1', { segmentIds: ['s2'] })] })
-    expect(textsOf(buildResultsDraftReport(data, DRAFT_NONE), 'quote')).toEqual(['“second” (§1)'])
+    const report = buildResultsDraftReport(data, DRAFT_NONE)
+    expect(textsOf(report, 'label')).toEqual(['Passages filed directly here'])
+    expect(textsOf(report, 'quote')).toEqual(['“second” (Interview A)'])
   })
 
-  it('by theme: context words wrap the quote, the coded part in brackets', () => {
-    const report = buildResultsDraftReport(twoCaseData(), { ...DRAFT_NONE, contextWords: 2, quotesPerCase: 1 })
-    expect(textsOf(report, 'quote')[0]).toBe('“[first] one here” (§1)')
+  it('by cluster: context words wrap the quote, the coded part in brackets', () => {
+    const report = buildResultsDraftReport(twoCaseData(), { ...DRAFT_NONE, contextWords: 2, quotesPerItem: 1 })
+    expect(textsOf(report, 'quote')[0]).toBe('“[first] one here” (Camille)')
   })
 
-  it('by theme: a parent with nothing of its own is a bare part title; an empty leaf says so', () => {
+  it('by cluster: a parent with nothing of its own is a part title with its prompt; an empty leaf says so', () => {
     const parent = makeCategory('p', { name: 'Work' })
     const child = makeCategory('c', { name: 'Load', parentCategoryId: 'p' })
     const report = buildResultsDraftReport(makeData({ categories: [parent, child] }), DRAFT_NONE)
-    expect(report.blocks).toEqual([
+    expect(body(report)).toEqual([
       { kind: 'heading', level: 2, text: '1 Work', color: '#222' },
+      {
+        kind: 'paragraph',
+        text: '[To write: introduce this cluster and its sub-clusters in two or three sentences.]',
+        style: 'prompt'
+      },
       { kind: 'heading', level: 3, text: '1.1 Load', color: '#222' },
       { kind: 'paragraph', text: '(nothing filed here yet)', style: 'meta' }
     ])
   })
 
-  it('by theme: a section with content ends with the highlighted prompt', () => {
-    const report = buildResultsDraftReport(twoCaseData(), DRAFT_NONE)
-    expect(textsOf(report, 'prompt')).toEqual(['[To write: what does this theme contribute to the research question?]'])
-  })
-
-  it('by theme: includeNotes shows notes under their own label, after the quotes', () => {
-    const theme = makeCategory('t1', { name: 'Isolation', noteIds: ['n1'] })
-    const note = makeNote('n1', { answer: 'My reading of this.' })
-    const data = makeData({ categories: [theme], notes: [note] })
-    const withNotes = buildResultsDraftReport(data, { ...DRAFT_NONE, includeNotes: true })
-    expect(textsOf(withNotes, 'label')).toEqual(['Analytic note'])
-    expect(withNotes.blocks).toContainEqual({ kind: 'paragraph', text: 'My reading of this.' })
-
-    const withoutNotes = buildResultsDraftReport(data, { ...DRAFT_NONE, includeNotes: false })
-    expect(withoutNotes.blocks).not.toContainEqual({ kind: 'paragraph', text: 'My reading of this.' })
-  })
-
-  it('by theme: each note has its own label naming its source, and a passage-note shows its passage', () => {
-    const theme = makeCategory('t1', { name: 'Isolation', codeIds: ['a', 'a1'], noteIds: ['n1', 'n2', 'n3'] })
+  it('by cluster: a note sits under the quote it is on; the others follow the items, with their passage', () => {
+    const theme = makeCategory('t1', { name: 'Isolation', codeIds: ['a', 'a1'], noteIds: ['n1', 'n2', 'n3', 'n4'] })
+    const wide: Segment = { id: 'w', documentId: 'd1', start: 0, end: 22, text: 'first one here\n\nsecond' }
     const notes = [
       makeNote('n1', { attachedTo: { kind: 'segment', segmentId: 's2' }, answer: 'On the passage.', createdAt: '1' }),
       makeNote('n2', { attachedTo: { kind: 'document', documentId: 'd2' }, answer: 'On Thomas.', createdAt: '2' }),
-      makeNote('n3', { attachedTo: { kind: 'category', categoryId: 't1' }, answer: 'On the theme.', createdAt: '3' })
+      makeNote('n3', { attachedTo: { kind: 'category', categoryId: 't1' }, answer: 'On the cluster.', createdAt: '3' }),
+      makeNote('n4', { attachedTo: { kind: 'segment', segmentId: 'w' }, answer: 'Across two.', createdAt: '4' })
     ]
-    const report = buildResultsDraftReport(twoCaseData({ categories: [theme], notes }), {
-      ...DRAFT_NONE,
-      quotesPerCase: 3,
-      includeNotes: true
-    })
-    const texts = report.blocks.map((b) => (b.kind === 'paragraph' ? b.text : ''))
-    const from = texts.indexOf('Analytic note — Camille')
-    expect(texts.slice(from)).toEqual([
-      'Analytic note — Camille',
-      '“second” (§2)',
-      'On the passage.',
-      'Analytic note — Thomas',
-      'On Thomas.',
-      'Analytic note',
-      'On the theme.',
-      '[To write: what does this theme contribute to the research question?]'
+    const data = twoCaseData({ categories: [theme], notes })
+    data.segments.push(wide)
+    const report = buildResultsDraftReport(data, { ...DRAFT_NONE, includeNotes: true })
+    const texts = body(report).map((b) => (b.kind === 'paragraph' ? `${b.lead ?? ''}${b.text}` : ''))
+    expect(texts.slice(3)).toEqual([
+      '“first” (Camille)',
+      '“second” (Camille)',
+      'Analytic note: On the passage.',
+      '“third” (Camille)',
+      '“tired” (Thomas)',
+      'Analytic note: On Thomas.',
+      'Analytic note: On the cluster.',
+      '“first one here\n\nsecond” (Camille)',
+      'Analytic note: Across two.',
+      '[To write: what does this cluster contribute to the research question?]'
     ])
+    const withoutNotes = buildResultsDraftReport(data, { ...DRAFT_NONE, includeNotes: false })
+    expect(textsOf(withoutNotes, 'normal')).toEqual([])
   })
 
-  it('by case: a note keeps its passage but not the interview name, already the heading', () => {
+  it('by case: a note sits under its quote, which is not signed (the interview is the heading)', () => {
     const notes = [makeNote('n1', { attachedTo: { kind: 'segment', segmentId: 's4' }, answer: 'Tired.' })]
     const report = buildResultsDraftReport(twoCaseData({ notes }), { ...DRAFT_NONE, axis: 'case', includeNotes: true })
-    const texts = report.blocks.map((b) => (b.kind === 'paragraph' ? b.text : ''))
-    const from = texts.indexOf('Analytic note')
-    expect(texts.slice(from, from + 3)).toEqual(['Analytic note', '“tired” (§1)', 'Tired.'])
+    const texts = report.blocks.map((b) => (b.kind === 'paragraph' ? `${b.lead ?? ''}${b.text}` : ''))
+    const from = texts.indexOf('“tired”')
+    expect(texts.slice(from, from + 2)).toEqual(['“tired”', 'Analytic note: Tired.'])
   })
 
-  it('a cluster definition is an intro paragraph', () => {
+  it('a cluster definition is an intro paragraph, right under its heading', () => {
     const theme = makeCategory('t1', { name: 'Isolation', codeIds: ['a'], definition: 'Working alone.' })
     const report = buildResultsDraftReport(twoCaseData({ categories: [theme] }), DRAFT_NONE)
-    expect(report.blocks[1]).toEqual({ kind: 'paragraph', text: 'Working alone.', style: 'intro' })
+    expect(body(report)[1]).toEqual({ kind: 'paragraph', text: 'Working alone.', style: 'intro' })
   })
 
   it('does not number sections when cluster names already carry their own numbers', () => {
@@ -512,48 +658,54 @@ describe('buildResultsDraftReport', () => {
       makeCategory('q2', { kind: 'question', name: 'How?' })
     ]
     const report = buildResultsDraftReport(makeData({ categories }), { ...DRAFT_NONE, axis: 'question' })
-    expect(textsOf(report, 'heading')).toEqual(['“[1] Why?”', '“How?”'])
+    expect(sectionHeadings(report)).toEqual(['“[1] Why?”', '“How?”'])
     for (const name of ['1. Work', '2) Work', '1.2 Work', 'IV. Work', '(3) Work', 'b) Work']) {
       const themed = buildResultsDraftReport(makeData({ categories: [makeCategory('t', { name })] }), DRAFT_NONE)
-      expect(textsOf(themed, 'heading')).toEqual([name])
+      expect(sectionHeadings(themed)).toEqual([name])
     }
     for (const name of ['3 axes', 'Idées', '2024 reform']) {
       const themed = buildResultsDraftReport(makeData({ categories: [makeCategory('t', { name })] }), DRAFT_NONE)
-      expect(textsOf(themed, 'heading')).toEqual([`1 ${name}`])
+      expect(sectionHeadings(themed)).toEqual([`1 ${name}`])
     }
   })
 
-  it('by theme: includeCounts adds a plain case/excerpt line, counting each passage once', () => {
-    const report = buildResultsDraftReport(twoCaseData(), { ...DRAFT_NONE, includeCounts: true })
-    expect(textsOf(report, 'meta')).toEqual(['2 cases · 4 excerpts'])
+  it('in French: title, tables, labels, quote marks and prompts', () => {
+    const report = buildResultsDraftReport(twoCaseData(), { ...DRAFT_NONE, language: 'fr', quotesPerItem: 2 })
+    expect(report.title).toBe('Project — Brouillon de résultats (par cluster)')
+    expect(textsOf(report, 'heading')).toEqual([
+      'Caractéristiques de la population enquêtée',
+      "Vue d'ensemble des clusters",
+      '1 Isolation'
+    ])
+    expect(textsOf(report, 'label')).toEqual(['Fatigue — Camille, Thomas'])
+    expect(textsOf(report, 'quote')[0]).toBe('« first » (Camille)')
+    expect(textsOf(report, 'meta')).toContain('2 citations sur 4')
+    expect(textsOf(report, 'prompt')).toEqual([
+      '[À rédiger : présenter ce cluster en deux ou trois phrases.]',
+      '[À rédiger : ce que ce cluster apporte à la question de recherche.]'
+    ])
   })
 
-  it('in French: headings, labels, counts, quote marks and prompt', () => {
-    const report = buildResultsDraftReport(twoCaseData(), {
-      ...DRAFT_NONE,
-      language: 'fr',
-      includeCounts: true,
-      quotesPerCase: 2
-    })
-    expect(report.title).toBe('Project — Brouillon de résultats (par thème)')
-    expect(textsOf(report, 'meta')).toEqual(['2 entretiens · 4 extraits'])
-    expect(textsOf(report, 'label')).toEqual(['Camille (3, dont 2 montrés)', 'Thomas (1)'])
-    expect(textsOf(report, 'quote')[0]).toBe('« first » (§1)')
-    expect(textsOf(report, 'prompt')).toEqual(['[À rédiger : ce que ce thème apporte à la question de recherche.]'])
-  })
-
-  it('by question: only renders kind "question" clusters, numbered among themselves, with curly quotes', () => {
+  it('by question: only kind "question" clusters, numbered among themselves, in the overview too', () => {
     const theme = makeCategory('t1', { name: 'A theme' })
     const question = makeCategory('q1', { kind: 'question', name: 'Why?', parentCategoryId: 't1' })
     const sub = makeCategory('q2', { kind: 'question', name: 'How?', parentCategoryId: 'q1' })
     const other = makeCategory('q3', { kind: 'question', name: 'When?' })
     const data = makeData({ categories: [theme, question, sub, other] })
     const report = buildResultsDraftReport(data, { ...DRAFT_NONE, axis: 'question' })
-    expect(report.blocks[0]).toEqual({ kind: 'heading', level: 2, text: '1 “Why?”', color: '#222' })
-    expect(textsOf(report, 'heading')).toEqual(['1 “Why?”', '1.1 “How?”', '2 “When?”'])
+    expect(report.blocks[0]).toEqual({ kind: 'heading', level: 2, text: 'Overview of questions' })
+    expect(sectionHeadings(report)).toEqual(['1 “Why?”', '1.1 “How?”', '2 “When?”'])
   })
 
-  it('by question: an answer-note to the section\'s own question shows just its answer', () => {
+  it('a question among themes gets the question prompts', () => {
+    const data = twoCaseData({ categories: [makeCategory('q1', { kind: 'question', name: 'Why?', codeIds: ['a'] })] })
+    expect(textsOf(buildResultsDraftReport(data, DRAFT_NONE), 'prompt')).toEqual([
+      '[To write: introduce this question in a sentence or two.]',
+      '[To write: what does this evidence suggest as an answer?]'
+    ])
+  })
+
+  it("by question: an answer-note to the section's own question shows just its answer", () => {
     const question = makeCategory('q1', { kind: 'question', name: 'Why?', noteIds: ['n1', 'n2'] })
     const notes = [
       makeNote('n1', { question: 'why? ', answer: 'Because.', createdAt: '1' }),
@@ -564,8 +716,7 @@ describe('buildResultsDraftReport', () => {
       axis: 'question',
       includeNotes: true
     })
-    const plain = report.blocks.filter((b) => b.kind === 'paragraph' && !b.style).map((b) => (b as { text: string }).text)
-    expect(plain).toEqual(['Because.', 'Q: Something else?', 'Other.'])
+    expect(textsOf(report, 'normal')).toEqual(['Analytic note: Because.', 'Analytic note: Q: Something else?', 'Other.'])
   })
 
   it('by question: says so when there are no question-clusters yet', () => {
@@ -588,18 +739,18 @@ describe('buildResultsDraftReport', () => {
         makeCategory('t1', { name: 'Isolation', codeIds: ['a'], parentCategoryId: 'w' })
       ]
     })
-    const report = buildResultsDraftReport(data, { ...DRAFT_NONE, axis: 'case', includeCounts: true })
-    expect(textsOf(report, 'heading')).toEqual(['Camille', 'Work', 'Other coded passages', 'Thomas', 'Work'])
-    expect(textsOf(report, 'label')).toEqual(['Isolation (1)', 'Loose (1)', 'Isolation (1)'])
-    expect(textsOf(report, 'meta')).toEqual(['2 excerpts · 1 theme', '1 excerpt · 1 theme'])
-    expect(textsOf(report, 'prompt')).toEqual(['[To write: what characterizes this case?]', '[To write: what characterizes this case?]'])
+    const report = buildResultsDraftReport(data, { ...DRAFT_NONE, axis: 'case' })
+    expect(textsOf(report, 'heading')).toEqual(['Participants', 'Camille', 'Work', 'Other coded passages', 'Thomas', 'Work'])
+    expect(textsOf(report, 'label')).toEqual(['Isolation', 'Loose', 'Isolation'])
+    expect(textsOf(report, 'quote')).toEqual(['“first”', '“second”', '“tired”'])
+    expect(textsOf(report, 'prompt').filter((p) => p.includes('characterizes'))).toHaveLength(2)
   })
 
   it('by case: says when a case has no coded passages, or when there are no documents', () => {
     const data = makeData({ documents: [makeDoc('d1', { title: 'Case A' })] })
-    expect(textsOf(buildResultsDraftReport(data, { ...DRAFT_NONE, axis: 'case' }), 'meta')).toEqual([
+    expect(textsOf(buildResultsDraftReport(data, { ...DRAFT_NONE, axis: 'case' }), 'meta')).toContain(
       '(no coded passages in this case yet)'
-    ])
+    )
     expect(textsOf(buildResultsDraftReport(makeData(), { ...DRAFT_NONE, axis: 'case' }), 'meta')).toEqual(['No documents yet.'])
   })
 })

@@ -6,6 +6,14 @@ short, user-facing version — see `DEVLOG.md` for the full narrated development
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-08
+
+### Changed
+- **Renaming opens a small window with the whole name in view.** Renaming a code or item (✎), a
+  cluster (double-click its name, in the Workspace, Analysis or on the board) or a note category
+  used to happen in a field as narrow as the row, which cut long names off. The field now wraps and
+  grows with the text; Enter renames, Esc cancels. Pointing at a code shows its full name.
+
 ## [0.10.0] - 2026-12-08
 
 ### Added

@@ -4255,3 +4255,14 @@ when the window drops below 1100px; persisted); the right panel shows at most 40
 (the dragged width is kept and comes back); the coding margin at most ~35% of the reader; the
 header wraps; the "New code" input can shrink. Checked at 768 and 640px wide.
 - 586 tests pass.
+
+### Renaming with the whole name in view (2026-12-08)
+
+Feedback relayed by the user: when renaming a code, its text could be cut off. Renaming happened in
+an inline input as narrow as the row (narrower still with the row's action buttons, or in a narrow
+window). `RenameDialog.tsx` replaces the five inline inputs (code row, cluster row in the Workspace
+and note trees, Analysis cluster, board cluster frame, note category): a portal with a textarea that
+wraps and grows with the text (height = scrollHeight plus borders, so no stray scrollbar), line
+breaks stripped since names are one line, Enter saves, Esc cancels, the name preselected. Checked in
+a debug instance: a two-line code name shown whole and saved; a board cluster renamed; Esc leaves
+the name unchanged. 586 tests pass.

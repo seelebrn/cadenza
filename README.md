@@ -228,6 +228,16 @@ and notes on each paragraph, with a thin bar showing exactly how far each one ru
 overlap on a passage all show. Point at a name to light up its passage (or at a passage to light up
 its names), click to select it or open the note. The margin can be hidden, and widened by dragging.
 
+**Everything about a passage in one menu.** Double-click a coded passage (or a name in the margin),
+or select some text and click **Code…**, to open a small menu: the codes on the passage, each with
+*Remove from passage*; a filterable list to add another code or create one; *Add a note*; *Copy the
+quote, with who said it*; and *Adjust the passage* to move its boundaries, its codes and notes
+following. Right-click still opens the code itself.
+
+**Works on half a laptop screen.** Fold the list of interviews into a thin strip (it does so by
+itself in a narrow window), and the right panel and coding margin shrink with the window, so you
+can code beside a Word document on a 15" screen.
+
 **One set of clusters, three views.** A cluster groups codes, notes and quotes. The board, the
 Workspace sidebar's Clusters tab and the Analysis Clusters tab all show the same clusters, so
 there is never anything to keep in sync.
@@ -300,10 +310,14 @@ between clusters and one-click tree or radial layouts — useful for building a 
 - **Export** reports (codebook, notes, cross-case comparison, co-occurrence) as `.docx`, `.html`
   or `.pdf`, in French or English, any board as a PDF figure, and coded passages as an Excel table
   (`.xlsx`: one row per passage with its document, case attributes, codes, clusters and notes).
-- **Results draft** — a skeleton of your results chapter to write into, by theme, by case or by
-  question: numbered sections following your clusters, a few quotes per interview with their
-  paragraph number (the total is always given), your analytic notes kept apart, and a highlighted
-  "to write" line in each section. It never writes or summarizes anything for you.
+- **Results draft** — the skeleton of a qualitative results section to write into, by cluster, by
+  case or by question, shaped like a published one (COREQ, SRQR): a table of participants with their
+  case attributes, an overview of the clusters with their definitions, then numbered sections
+  following your clusters, item by item (all of them, or only the few most shared), with a few
+  quotes each, spread across interviews and
+  signed with the interviewee's name and the attributes you pick ("Camille, ICU, 8 months"), your
+  analytic notes right under the quote they comment on, and highlighted "to write" lines to
+  introduce and interpret each cluster. It never writes or summarizes anything for you.
 - **Exchange** with other QDA tools through REFI-QDA (`.qdpx`), the standard NVivo, MAXQDA,
   ATLAS.ti, QualCoder and data repositories accept: export the whole project, or open a `.qdpx`
   made elsewhere as a new project. Documents, codes, coded passages, notes, case attributes and

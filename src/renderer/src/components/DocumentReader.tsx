@@ -111,6 +111,10 @@ function DocumentReader(): JSX.Element {
   const [titleDraft, setTitleDraft] = useState('')
   const [showMargin, setShowMargin] = useState(readMarginPref)
   const [marginWidth, setMarginWidth] = useState(readMarginWidth)
+  // The reader's own width: in a narrow window (half a laptop screen) the
+  // margin gives way, never taking more than about a third of the room, so
+  // the text isn't squeezed into a column of single words.
+  const [readerWidth, setReaderWidth] = useState(0)
   const resizeRef = useRef<{ startX: number; startWidth: number } | null>(null)
   /** Codings/notes under the pointer, in the text or in the margin: their
    * label, bar and passage are emphasized together. */
@@ -200,7 +204,11 @@ function DocumentReader(): JSX.Element {
   useEffect(() => {
     const container = containerRef.current
     if (!container) return
-    const observer = new ResizeObserver(() => setLayoutTick((t) => t + 1))
+    const observer = new ResizeObserver((entries) => {
+      setLayoutTick((t) => t + 1)
+      const width = entries[entries.length - 1]?.contentRect.width
+      if (width) setReaderWidth(width)
+    })
     observer.observe(container)
     return () => observer.disconnect()
   }, [hasDocument])
@@ -237,10 +245,15 @@ function DocumentReader(): JSX.Element {
     })
   }, [margin, showMargin, layoutTick, editingParagraphIndex, runsByParagraph])
 
+  const shownMarginWidth =
+    readerWidth > 0
+      ? Math.min(marginWidth, Math.max(90, Math.floor((readerWidth - MAX_LANES * LANE_WIDTH - 16) * 0.35)))
+      : marginWidth
+
   function startResize(e: ReactPointerEvent<HTMLDivElement>): void {
     e.preventDefault()
     e.currentTarget.setPointerCapture(e.pointerId)
-    resizeRef.current = { startX: e.clientX, startWidth: marginWidth }
+    resizeRef.current = { startX: e.clientX, startWidth: shownMarginWidth }
   }
   function moveResize(e: ReactPointerEvent<HTMLDivElement>): void {
     const drag = resizeRef.current
@@ -364,8 +377,8 @@ function DocumentReader(): JSX.Element {
   return (
     <div
       ref={containerRef}
-      className="relative mx-auto px-8 py-8"
-      style={{ maxWidth: showMargin ? READER_WIDTH + marginWidth + MAX_LANES * LANE_WIDTH + 16 : READER_WIDTH }}
+      className="relative mx-auto px-4 py-8 lg:px-8"
+      style={{ maxWidth: showMargin ? READER_WIDTH + shownMarginWidth + MAX_LANES * LANE_WIDTH + 16 : READER_WIDTH }}
       onMouseUp={handleMouseUp}
     >
       {adjusting && (
@@ -439,7 +452,7 @@ function DocumentReader(): JSX.Element {
         {showMargin && (
           <div
             className="group/resize absolute bottom-0 top-0 z-10 w-2 cursor-col-resize"
-            style={{ left: marginWidth }}
+            style={{ left: shownMarginWidth }}
             title="Drag to widen or narrow the margin"
             onPointerDown={startResize}
             onPointerMove={moveResize}
@@ -501,7 +514,7 @@ function DocumentReader(): JSX.Element {
                   <div
                     data-margin-labels
                     className="shrink-0 space-y-0.5 pt-0.5"
-                    style={{ width: marginWidth }}
+                    style={{ width: shownMarginWidth }}
                     onMouseUp={(e) => e.stopPropagation()}
                   >
                     {paragraphMargin.labels.map((entry) => {

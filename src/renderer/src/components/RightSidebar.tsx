@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useProjectStore } from '../store/projectStore'
 import { useWorkspaceUiStore } from '../store/workspaceUiStore'
 import CodebookPanel from './CodebookPanel'
+import { RIGHT_PANEL_FLOOR, RIGHT_PANEL_SHARE, useWindowWidth } from '../lib/useWindowWidth'
 import NotesPanel from './NotesPanel'
 
 function RightSidebar(): JSX.Element {
@@ -16,6 +17,12 @@ function RightSidebar(): JSX.Element {
   const floatSize = useWorkspaceUiStore((s) => s.sidebarFloatSize)
   const setFloatSize = useWorkspaceUiStore((s) => s.setSidebarFloatSize)
 
+  // The width chosen by dragging, but never more than a share of the window:
+  // in a narrow window the panel shrinks with it instead of crowding out
+  // the text (it grows back when the window does).
+  const windowWidth = useWindowWidth()
+  const shownWidth = Math.min(sidebarWidth, Math.max(RIGHT_PANEL_FLOOR, Math.floor(windowWidth * RIGHT_PANEL_SHARE)))
+
   const [widthDragStartX, setWidthDragStartX] = useState<number | null>(null)
   const [moveDrag, setMoveDrag] = useState<{ mouseX: number; mouseY: number; startX: number; startY: number } | null>(
     null
@@ -27,7 +34,7 @@ function RightSidebar(): JSX.Element {
   // Docked-width resize (unchanged from before undocking existed).
   useEffect(() => {
     if (widthDragStartX === null) return
-    const widthAtDragStart = sidebarWidth
+    const widthAtDragStart = shownWidth
 
     function handleMouseMove(e: MouseEvent): void {
       // Dragging left (cursor moves toward negative x relative to the
@@ -93,7 +100,7 @@ function RightSidebar(): JSX.Element {
   const tabButtons = (
     <>
       <button
-        className={`flex-1 px-2 py-2 text-sm font-medium ${
+        className={`min-w-0 flex-1 px-2 py-2 text-sm font-medium ${
           activeTab === 'codes' ? 'border-b-2 border-slate-900 text-slate-900' : 'text-slate-400 hover:text-slate-600'
         }`}
         onClick={() => setActiveTab('codes')}
@@ -101,7 +108,7 @@ function RightSidebar(): JSX.Element {
         Codes &amp; items
       </button>
       <button
-        className={`flex-1 px-2 py-2 text-sm font-medium ${
+        className={`min-w-0 flex-1 px-2 py-2 text-sm font-medium ${
           activeTab === 'notes' ? 'border-b-2 border-slate-900 text-slate-900' : 'text-slate-400 hover:text-slate-600'
         }`}
         onClick={() => setActiveTab('notes')}
@@ -170,7 +177,7 @@ function RightSidebar(): JSX.Element {
   return (
     <aside
       className="relative flex flex-shrink-0 flex-col border-l border-slate-200 bg-white"
-      style={{ width: sidebarWidth }}
+      style={{ width: shownWidth }}
     >
       <div
         className="absolute left-0 top-0 z-10 h-full w-1.5 -translate-x-1/2 cursor-col-resize hover:bg-blue-300"

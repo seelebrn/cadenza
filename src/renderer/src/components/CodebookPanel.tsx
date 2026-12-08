@@ -165,7 +165,7 @@ function CodebookPanel(): JSX.Element {
           </select>
         )}
         <input
-          className="flex-1 rounded border border-slate-300 px-2 py-1 text-sm"
+          className="min-w-0 flex-1 rounded border border-slate-300 px-2 py-1 text-sm"
           placeholder={
             newKind === 'cluster'
               ? newClusterKind === 'question'

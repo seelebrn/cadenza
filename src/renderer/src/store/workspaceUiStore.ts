@@ -71,6 +71,25 @@ const DEFAULT_FLOAT_SIZE: FloatingSize = { width: 380, height: 520 }
 const MIN_FLOAT_WIDTH = 280
 const MIN_FLOAT_HEIGHT = 200
 
+// Same reasoning again, for the Workspace's list of interviews on the left:
+// hidden, it leaves a thin strip, so the reader keeps the room in a window
+// on half a laptop screen.
+const DOCUMENT_LIST_HIDDEN_KEY = 'cadenza.documentListHidden'
+function loadDocumentListHidden(): boolean {
+  try {
+    return localStorage.getItem(DOCUMENT_LIST_HIDDEN_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+function saveDocumentListHidden(hidden: boolean): void {
+  try {
+    localStorage.setItem(DOCUMENT_LIST_HIDDEN_KEY, hidden ? '1' : '0')
+  } catch {
+    // not critical if this doesn't persist
+  }
+}
+
 function loadSidebarDocked(): boolean {
   try {
     const raw = localStorage.getItem(SIDEBAR_DOCKED_KEY)
@@ -141,6 +160,10 @@ interface WorkspaceUiState {
 
   sidebarWidth: number
   setSidebarWidth: (width: number) => void
+
+  /** Whether the Workspace's list of interviews is folded into a thin strip. */
+  documentListHidden: boolean
+  setDocumentListHidden: (hidden: boolean) => void
 
   /** True = the normal fixed sidebar column; false = floating (position,
    * draggable, resizable — see sidebarFloatPosition/sidebarFloatSize
@@ -241,6 +264,12 @@ export const useWorkspaceUiStore = create<WorkspaceUiState>((set) => ({
     const clamped = Math.min(MAX_SIDEBAR_WIDTH, Math.max(MIN_SIDEBAR_WIDTH, width))
     set({ sidebarWidth: clamped })
     saveSidebarWidth(clamped)
+  },
+
+  documentListHidden: loadDocumentListHidden(),
+  setDocumentListHidden: (hidden) => {
+    set({ documentListHidden: hidden })
+    saveDocumentListHidden(hidden)
   },
 
   sidebarDocked: loadSidebarDocked(),

@@ -74,9 +74,10 @@ function ProjectShell(): JSX.Element | null {
       {/* The name and status give way (cut with "…") when space runs out;
           the navigation and buttons on the right never do — they used to
           wrap onto two lines when "unsaved changes" appeared in a window of
-          the default size. */}
-      <header className="flex items-center justify-between gap-4 border-b border-slate-200 bg-white px-4 py-3">
-        <div className="min-w-0 flex-1">
+          the default size. Only in a narrow window (half a laptop screen)
+          do they go onto a second row, whole, rather than off the edge. */}
+      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-slate-200 bg-white px-4 py-3">
+        <div className="min-w-[10rem] flex-1">
           {isEditingName ? (
             <input
               autoFocus
@@ -111,7 +112,7 @@ function ProjectShell(): JSX.Element | null {
             )}
           </p>
         </div>
-        <div className="flex flex-shrink-0 items-center gap-4 whitespace-nowrap">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 whitespace-nowrap">
           <div className="flex rounded border border-slate-300 text-sm">
             <button
               className={`px-3 py-1 ${mainView === 'workspace' ? 'bg-slate-900 text-white' : 'hover:bg-slate-100'}`}
@@ -138,7 +139,7 @@ function ProjectShell(): JSX.Element | null {
               Export
             </button>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <button
               className="rounded border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-100 disabled:opacity-40"
               onClick={undo}

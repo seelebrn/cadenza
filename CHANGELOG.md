@@ -7,9 +7,21 @@ short, user-facing version — see `DEVLOG.md` for the full narrated development
 ## [Unreleased]
 
 ### Added
+- **Cadenza fits on half a laptop screen**, beside a Word document. The list of interviews can
+  be folded into a thin strip (« / »), and folds itself away when the window becomes narrow; the
+  right panel never takes more than 40% of the window, the coding margin about a third of the
+  reader, and the header's buttons go onto a second row instead of off the edge. The window can
+  now be made as narrow as 600 px (it stopped at 960).
+- **A passage menu, on double-click.** Double-clicking a coded passage (or a name in the coding
+  margin) opens a small menu: the codes on the passage, each with **Remove from passage** and
+  **Open**; a list to add another code, filtered as you type (every word must match, parent cluster
+  included), Enter applying the first match or creating a new code; **Add a note**; **Copy the
+  quote, with who said it** (« … » (Camille, §2)); and **Adjust the passage**, which lets you
+  select the new boundaries, codes and notes following. After a fresh selection, a **Code…** button
+  opens the same menu. Removing a code from a passage no longer means hunting for it.
 - **Right-click in the reader opens the code**, as on the board: on a coded passage it opens the
   code's window (definition, verbatims), on a name in the coding margin the code or note.
-  Double-click still works.
+  (Double-click now opens the passage menu, above.)
 
 ### Changed
 - **Codes and notes exported together share one cluster tree.** With both checked, each
@@ -21,6 +33,18 @@ short, user-facing version — see `DEVLOG.md` for the full narrated development
   passage now always comes before the note, with its source (in the notes-only export too), and in a
   project without codes the section is simply called "Notes".
 - **In exports, "Analytic note:" is in bold**, so a note stands out from the quotes around it.
+
+- **The results draft reads like the results section of a qualitative article.** It opens with a
+  table of participants (short name, full title, case attributes) and an overview of the clusters
+  with their definitions. Under each cluster, quotes now come item by item, the item naming the
+  interviews it appears in, instead of interview by interview with no word of what they illustrate.
+  Each quote is signed with the interviewee's short name ("Camille" for "Interview — Camille (ICU)")
+  and the case attributes picked at export, rather than a paragraph number. The few quotes kept per
+  item are taken in turn from each interview, and a cluster can be limited to its few most shared (or
+  first filed) items, the others only named on an "Other items" line, without their notes. Notes sit right under the quote they comment on,
+  instead of a separate block repeating the passages. Each cluster gets a prompt to introduce it and
+  one to interpret it; the excerpt counts are gone. "By theme" is now "By cluster", which suits IPA,
+  AQA and other methods too.
 
 ### Fixed
 - **The context words around an exported quote no longer spill into the next paragraph**, which put

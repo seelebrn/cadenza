@@ -46,7 +46,8 @@ function createWindow(): void {
   const win = new BrowserWindow({
     width: 1280,
     height: 800,
-    minWidth: 960,
+    // Low enough to sit on half a laptop screen beside a Word document.
+    minWidth: 600,
     minHeight: 600,
     show: false,
     autoHideMenuBar: true,

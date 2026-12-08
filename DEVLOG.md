@@ -4197,3 +4197,61 @@ P.S., resizable.
   On the 500-code test project, an interview of 151 paragraphs with 403 labels opens in under 90ms,
   a hover redraws in about 25ms.
 
+
+### Right-click opens the code; notes inside the codebook's clusters (2026-12-08)
+
+User report: right-click in the reader no longer showed the code's window. Right-click now opens the
+code (on a passage) or the code/note (on a margin name), as on the board. In the export, with codes
+and notes both checked, the notes used to follow in a second copy of the cluster tree that repeated
+the quotes; the user found it harder to read. Each note now comes inside its cluster, under the
+quote whose passage contains its own (or under the code applied to it, without quotes); a note
+spanning several coded passages follows the cluster's codes with its whole passage. Then, from a
+review of the exported example: a note's passage before the note, "Notes" as the heading of a
+project without codes, quote context limited to its paragraph(s) with "…" only at real cuts, no
+space before punctuation, and a bold "Analytic note:" lead (new `lead` on paragraph blocks, DOCX
+included). Checked with an AQA-only test project with long notes.
+
+### The results draft as a results section (2026-12-08)
+
+The user found the results draft unreadable and asked for ideas, with multiple-choice questions.
+Their choices: a base for writing, quotes arranged by item, an opening table of the participants'
+characteristics, notes under their quote, quotes signed with a name and chosen attributes (no
+paragraph number), "cluster" rather than "theme" (IPA, AQA and others don't use themes), discreet
+counts, and prompts that announce and then interpret.
+
+- `buildResultsDraftReport`: participants table (`shortCaseNames` takes the part after the last
+  dash, without the parenthesis; full title in a column only if it differs), clusters overview with
+  definitions, then per cluster: items with the interviews they appear in ("Peur de mal faire —
+  Camille, Léa"), quotes spread round-robin across cases up to *quotes per item*, each followed by
+  its notes (`NotePlacer`); a quote already given above says so instead of repeating.
+- The user had read *quotes per item* as a cap on items; the example project has one passage per
+  code, so it changed nothing. Added *items illustrated per cluster* (the rest are named on an
+  "Other items" line) and *item order* (as filed, or most shared first). Notes on passages left out
+  are dropped (the user's choice).
+
+### A passage menu on double-click (2026-12-08)
+
+Feedback relayed by the user: removing a code was hard to find, and double-click did the same as
+right-click. Their choices: double-click opens a menu; "remove" means from this passage; actions:
+add a code from a filterable list, add a note, copy the quote, adjust the boundaries; and the same
+menu after a fresh selection.
+
+- `PassageMenu.tsx`: codes on the exact segment (plus overlapping ones from the click, flagged),
+  each with Open and Remove from passage; `filterCodes` (every word of the query in the folded
+  "Parent › Child" path), Enter applies the first match or creates the code; note; clipboard
+  (`quoteForClipboard`: « … » (Camille, §2)); Adjust puts the reader in a mode where the next
+  selection becomes the passage's new range (`moveSegment`, which merges into an existing segment
+  with that exact range, re-pointing codings, notes, clusters and board items). A "Code…" button
+  appears by a fresh selection.
+- Verified in a debug instance on a copy of the example: filter, apply, create, remove, copy, note,
+  adjust, and the selection button.
+
+### Half a laptop screen (2026-12-08)
+
+Feedback relayed by the user: on a 15" laptop with Cadenza on half the screen beside Word, only the
+right panel was visible. The window could not be narrower than 960px, so a half-screen window
+overflowed. Now: `minWidth` 600; the interview list folds into a strip (by hand, and by itself
+when the window drops below 1100px; persisted); the right panel shows at most 40% of the window
+(the dragged width is kept and comes back); the coding margin at most ~35% of the reader; the
+header wraps; the "New code" input can shrink. Checked at 768 and 640px wide.
+- 586 tests pass.

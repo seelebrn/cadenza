@@ -6,6 +6,8 @@ short, user-facing version — see `DEVLOG.md` for the full narrated development
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-08
+
 ### Added
 - **Cadenza fits on half a laptop screen**, beside a Word document. The list of interviews can
   be folded into a thin strip (« / »), and folds itself away when the window becomes narrow; the

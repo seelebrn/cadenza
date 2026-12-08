@@ -3,6 +3,7 @@ import type { DragEvent, ReactNode } from 'react'
 import { useProjectStore } from '../store/projectStore'
 import { DRAG_KIND_MIME, SOURCE_CLUSTER_MIME } from '../lib/clusterTree'
 import type { ClusterTreeNode } from '../lib/clusterTree'
+import RenameDialog from './RenameDialog'
 
 interface ClusterRowShellProps {
   node: ClusterTreeNode
@@ -69,7 +70,6 @@ function ClusterRowShell({
   const withBatch = useProjectStore((s) => s.withBatch)
 
   const [isEditingName, setIsEditingName] = useState(false)
-  const [nameDraft, setNameDraft] = useState(node.name)
   const [isEditingDefinition, setIsEditingDefinition] = useState(false)
   const [definitionDraft, setDefinitionDraft] = useState(node.definition)
   const [isDragOver, setIsDragOver] = useState(false)
@@ -79,12 +79,6 @@ function ClusterRowShell({
   // something, then every text field is unresponsive for a minute or so"
   // freeze.
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false)
-
-  function commitRename(): void {
-    const trimmed = nameDraft.trim()
-    if (trimmed && trimmed !== node.name) renameCategory(node.id, trimmed)
-    setIsEditingName(false)
-  }
 
   // Same "what this actually means, why it's distinct" write-up a code's
   // own Def toggle already gives it — several of the methods this app
@@ -150,26 +144,20 @@ function ClusterRowShell({
             {node.kind === 'question' ? '❓' : 'cluster'}
           </span>
 
-          {isEditingName ? (
-            <input
-              autoFocus
-              className="flex-1 rounded border border-slate-300 px-1 text-xs"
-              value={nameDraft}
-              onChange={(e) => setNameDraft(e.target.value)}
-              onBlur={commitRename}
-              onKeyDown={(e) => e.key === 'Enter' && commitRename()}
+          <button
+            className="flex-1 truncate text-left font-medium"
+            onDoubleClick={() => setIsEditingName(true)}
+            title={`${node.name} (double-click to rename)`}
+          >
+            {node.name}
+          </button>
+          {isEditingName && (
+            <RenameDialog
+              title="Rename cluster"
+              initialName={node.name}
+              onSave={(name) => renameCategory(node.id, name)}
+              onClose={() => setIsEditingName(false)}
             />
-          ) : (
-            <button
-              className="flex-1 truncate text-left font-medium"
-              onDoubleClick={() => {
-                setNameDraft(node.name)
-                setIsEditingName(true)
-              }}
-              title="Double-click to rename"
-            >
-              {node.name}
-            </button>
           )}
 
           {otherMemberCount > 0 && (

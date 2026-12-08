@@ -8,6 +8,7 @@ import { buildTree, filterClusterTree, filterTreeByQuery, findTreeNode, pruneCla
 import type { TreeNode } from '../lib/codebookTree'
 import type { CategoryKind, CodeNode, TagKind } from '@shared/types'
 import ClusterRowShell from './ClusterRowShell'
+import RenameDialog from './RenameDialog'
 
 const PALETTE = ['#ef4444', '#f97316', '#eab308', '#22c55e', '#14b8a6', '#3b82f6', '#8b5cf6', '#ec4899']
 
@@ -261,7 +262,6 @@ function CodeRow({ node, depth, allCodes, sourceClusterId }: CodeRowProps): JSX.
   const setInspectedCodeId = useWorkspaceUiStore((s) => s.setInspectedCodeId)
 
   const [isEditingName, setIsEditingName] = useState(false)
-  const [nameDraft, setNameDraft] = useState(node.name)
   const [isEditingDefinition, setIsEditingDefinition] = useState(false)
   const [definitionDraft, setDefinitionDraft] = useState(node.definition)
   const [isDragOver, setIsDragOver] = useState(false)
@@ -278,12 +278,6 @@ function CodeRow({ node, depth, allCodes, sourceClusterId }: CodeRowProps): JSX.
   // hidden <option> elements, and seconds to open the Workspace.
   const [isHovered, setIsHovered] = useState(false)
   const [isMergeListFocused, setIsMergeListFocused] = useState(false)
-
-  function commitRename(): void {
-    const trimmed = nameDraft.trim()
-    if (trimmed && trimmed !== node.name) renameCode(node.id, trimmed)
-    setIsEditingName(false)
-  }
 
   function commitDefinition(): void {
     if (definitionDraft !== node.definition) setCodeDefinition(node.id, definitionDraft)
@@ -345,23 +339,20 @@ function CodeRow({ node, depth, allCodes, sourceClusterId }: CodeRowProps): JSX.
             {node.kind}
           </span>
 
-          {isEditingName ? (
-            <input
-              autoFocus
-              className="flex-1 rounded border border-slate-300 px-1 text-xs"
-              value={nameDraft}
-              onChange={(e) => setNameDraft(e.target.value)}
-              onBlur={commitRename}
-              onKeyDown={(e) => e.key === 'Enter' && commitRename()}
+          <button
+            className="flex-1 truncate text-left"
+            onDoubleClick={() => setInspectedCodeId(node.id)}
+            title={`${node.name} (double-click for usage info, ✎ to rename)`}
+          >
+            {node.name}
+          </button>
+          {isEditingName && (
+            <RenameDialog
+              title="Rename code"
+              initialName={node.name}
+              onSave={(name) => renameCode(node.id, name)}
+              onClose={() => setIsEditingName(false)}
             />
-          ) : (
-            <button
-              className="flex-1 truncate text-left"
-              onDoubleClick={() => setInspectedCodeId(node.id)}
-              title="Double-click for usage info"
-            >
-              {node.name}
-            </button>
           )}
 
           {showActions && (
@@ -380,10 +371,7 @@ function CodeRow({ node, depth, allCodes, sourceClusterId }: CodeRowProps): JSX.
               <button
                 className="rounded border border-slate-300 px-1 text-[10px] hover:bg-slate-100"
                 title="Rename"
-                onClick={() => {
-                  setNameDraft(node.name)
-                  setIsEditingName(true)
-                }}
+                onClick={() => setIsEditingName(true)}
               >
                 ✎
               </button>

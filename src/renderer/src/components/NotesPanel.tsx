@@ -8,6 +8,7 @@ import { clusterNameMatches, filterNoteClusterTree, normalizeForFilter, noteMatc
 import { describeNoteAttachment } from '@shared/notesOps'
 import type { CategoryKind, NoteCategoryDef, NoteRecord } from '@shared/types'
 import ClusterRowShell from './ClusterRowShell'
+import RenameDialog from './RenameDialog'
 
 const PALETTE = ['#3b82f6', '#f97316', '#8b5cf6', '#22c55e', '#ef4444', '#14b8a6', '#eab308', '#ec4899']
 const CLUSTER_PALETTE = ['#8b5cf6', '#3b82f6', '#22c55e', '#f97316', '#ef4444', '#14b8a6', '#eab308', '#ec4899']
@@ -457,19 +458,12 @@ function NoteCategoryRow({ category }: { category: NoteCategoryDef }): JSX.Eleme
   const deleteNoteCategory = useProjectStore((s) => s.deleteNoteCategory)
 
   const [isEditing, setIsEditing] = useState(false)
-  const [nameDraft, setNameDraft] = useState(category.name)
   // An inline confirm bar rather than window.confirm() — see BoardView's
   // confirmingDeleteBoard for why: a native dialog's Windows/Electron
   // focus-restoration quirk is the leading suspect for a reported "delete
   // something, then every text field is unresponsive for a minute or so"
   // freeze.
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false)
-
-  function commit(): void {
-    const trimmed = nameDraft.trim()
-    if (trimmed && trimmed !== category.name) renameNoteCategory(category.id, trimmed)
-    setIsEditing(false)
-  }
 
   return (
     <div>
@@ -481,26 +475,20 @@ function NoteCategoryRow({ category }: { category: NoteCategoryDef }): JSX.Eleme
           onChange={(e) => setNoteCategoryColor(category.id, e.target.value)}
           title="Change color"
         />
-        {isEditing ? (
-          <input
-            autoFocus
-            className="flex-1 rounded border border-slate-300 px-1"
-            value={nameDraft}
-            onChange={(e) => setNameDraft(e.target.value)}
-            onBlur={commit}
-            onKeyDown={(e) => e.key === 'Enter' && commit()}
+        <button
+          className="flex-1 truncate text-left"
+          onDoubleClick={() => setIsEditing(true)}
+          title={`${category.name} (double-click to rename)`}
+        >
+          {category.name}
+        </button>
+        {isEditing && (
+          <RenameDialog
+            title="Rename note category"
+            initialName={category.name}
+            onSave={(name) => renameNoteCategory(category.id, name)}
+            onClose={() => setIsEditing(false)}
           />
-        ) : (
-          <button
-            className="flex-1 truncate text-left"
-            onDoubleClick={() => {
-              setNameDraft(category.name)
-              setIsEditing(true)
-            }}
-            title="Double-click to rename"
-          >
-            {category.name}
-          </button>
         )}
         <button
           className="flex-shrink-0 text-red-500 hover:underline"

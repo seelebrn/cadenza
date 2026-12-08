@@ -3,6 +3,7 @@ import { useProjectStore } from '../store/projectStore'
 import type { BoardCluster, CategoryRecord } from '@shared/types'
 import type { DragState } from './boardDragTypes'
 import { MIN_CLUSTER_HEIGHT, MIN_CLUSTER_WIDTH, OVERVIEW_LABEL_ZOOM } from './boardLayoutConstants'
+import RenameDialog from './RenameDialog'
 
 // A root cluster's fill stays subtle (this is also what a lone,
 // un-nested cluster has always looked like). Each nesting level below
@@ -138,7 +139,6 @@ function ClusterFrame({
   const deleteCategory = useProjectStore((s) => s.deleteCategory)
 
   const [isEditingName, setIsEditingName] = useState(false)
-  const [nameDraft, setNameDraft] = useState(category.name)
   // An inline confirm (swapping the × for a ✓/✕ pair) rather than
   // window.confirm() — see BoardView's confirmingDeleteBoard for why: a
   // native dialog's Windows/Electron focus-restoration quirk is the
@@ -152,12 +152,6 @@ function ClusterFrame({
   const y = isMoving ? cluster.y + liveDelta.dy : cluster.y
   const width = isResizing ? Math.max(MIN_CLUSTER_WIDTH, cluster.width + liveDelta.dx) : cluster.width
   const height = isResizing ? Math.max(MIN_CLUSTER_HEIGHT, cluster.height + liveDelta.dy) : cluster.height
-
-  function commitRename(): void {
-    const trimmed = nameDraft.trim()
-    if (trimmed && trimmed !== category.name) renameCategory(category.id, trimmed)
-    setIsEditingName(false)
-  }
 
   return (
     <>
@@ -296,29 +290,24 @@ function ClusterFrame({
         <span className="flex-shrink-0 rounded bg-black/20 px-1 text-[9px] uppercase">
           {category.kind === 'question' ? '❓' : '🏷'}
         </span>
-        {isEditingName ? (
-          <input
-            autoFocus
-            className="min-w-0 flex-1 rounded border-0 px-1 text-xs text-slate-900"
-            value={nameDraft}
-            onMouseDown={(e) => e.stopPropagation()}
-            onChange={(e) => setNameDraft(e.target.value)}
-            onBlur={commitRename}
-            onKeyDown={(e) => e.key === 'Enter' && commitRename()}
+        <button
+          className="min-w-0 flex-1 truncate text-left font-medium"
+          onDoubleClick={(e) => {
+            e.stopPropagation()
+            setIsEditingName(true)
+          }}
+          title={`${category.name}${category.parentCategoryId ? ' — nested under a superordinate cluster' : ''} (double-click to rename)`}
+        >
+          {category.name}
+          {category.parentCategoryId ? ' ↰' : ''}
+        </button>
+        {isEditingName && (
+          <RenameDialog
+            title="Rename cluster"
+            initialName={category.name}
+            onSave={(name) => renameCategory(category.id, name)}
+            onClose={() => setIsEditingName(false)}
           />
-        ) : (
-          <button
-            className="min-w-0 flex-1 truncate text-left font-medium"
-            onDoubleClick={(e) => {
-              e.stopPropagation()
-              setNameDraft(category.name)
-              setIsEditingName(true)
-            }}
-            title={`${category.name}${category.parentCategoryId ? ' — nested under a superordinate cluster' : ''} (double-click to rename)`}
-          >
-            {category.name}
-            {category.parentCategoryId ? ' ↰' : ''}
-          </button>
         )}
         <button
           className="board-export-hide flex-shrink-0 text-[10px] text-white/80 hover:text-white"

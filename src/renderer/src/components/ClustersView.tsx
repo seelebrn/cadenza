@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useProjectStore } from '../store/projectStore'
 import type { CategoryKind, CategoryRecord } from '@shared/types'
+import RenameDialog from './RenameDialog'
 
 const PALETTE = ['#8b5cf6', '#3b82f6', '#22c55e', '#f97316', '#ef4444', '#14b8a6', '#eab308', '#ec4899']
 
@@ -113,7 +114,6 @@ function ClusterCard({ category }: { category: CategoryRecord }): JSX.Element | 
   const removeSegmentFromCategory = useProjectStore((s) => s.removeSegmentFromCategory)
 
   const [isEditingName, setIsEditingName] = useState(false)
-  const [nameDraft, setNameDraft] = useState(category.name)
   const [definitionDraft, setDefinitionDraft] = useState(category.definition)
   const [isExpanded, setIsExpanded] = useState(category.kind === 'question')
   // An inline confirm bar rather than window.confirm() — see BoardView's
@@ -138,12 +138,6 @@ function ClusterCard({ category }: { category: CategoryRecord }): JSX.Element | 
   const availableCodes = data.codes.filter((c) => !category.codeIds.includes(c.id))
   const availableNotes = data.notes.filter((n) => !category.noteIds.includes(n.id))
 
-  function commitRename(): void {
-    const trimmed = nameDraft.trim()
-    if (trimmed && trimmed !== category.name) renameCategory(category.id, trimmed)
-    setIsEditingName(false)
-  }
-
   function commitDefinition(): void {
     if (definitionDraft !== category.definition) setCategoryDefinition(category.id, definitionDraft)
   }
@@ -160,26 +154,20 @@ function ClusterCard({ category }: { category: CategoryRecord }): JSX.Element | 
           onChange={(e) => setCategoryColor(category.id, e.target.value)}
           title="Change color"
         />
-        {isEditingName ? (
-          <input
-            autoFocus
-            className="flex-1 rounded border border-slate-300 px-1 text-sm"
-            value={nameDraft}
-            onChange={(e) => setNameDraft(e.target.value)}
-            onBlur={commitRename}
-            onKeyDown={(e) => e.key === 'Enter' && commitRename()}
+        <button
+          className="flex-1 truncate text-left text-sm font-medium text-slate-800"
+          onDoubleClick={() => setIsEditingName(true)}
+          title={`${category.name} (double-click to rename)`}
+        >
+          {category.kind === 'question' ? `“${category.name}”` : category.name}
+        </button>
+        {isEditingName && (
+          <RenameDialog
+            title="Rename cluster"
+            initialName={category.name}
+            onSave={(name) => renameCategory(category.id, name)}
+            onClose={() => setIsEditingName(false)}
           />
-        ) : (
-          <button
-            className="flex-1 truncate text-left text-sm font-medium text-slate-800"
-            onDoubleClick={() => {
-              setNameDraft(category.name)
-              setIsEditingName(true)
-            }}
-            title="Double-click to rename"
-          >
-            {category.kind === 'question' ? `“${category.name}”` : category.name}
-          </button>
         )}
         <button
           className="flex-shrink-0 text-xs text-slate-500 hover:underline"

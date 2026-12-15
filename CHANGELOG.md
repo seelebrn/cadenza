@@ -6,6 +6,25 @@ short, user-facing version — see `DEVLOG.md` for the full narrated development
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-12-15
+
+### Changed
+- **IPA: one folder per interview, made for you.** In an IPA project, each interview gets its
+  participant's folder as soon as it is imported (and every interview already there when a project
+  switches to IPA; a folder already named after the participant is kept). A new experiential
+  statement — written from the passage menu, the Notes tab, or a note turned into one — lands in its
+  interview's folder, ready to be grouped into personal themes. Exploratory notes are left unfiled.
+- **An example project per method.** *Explore an example project* opens the example of the method
+  chosen above: thematic analysis (codes, themes, a thematic map and a reflexive journal), IPA
+  (exploratory notes, statements, personal themes in each participant's folder, two group themes
+  started), AQA (a canevas with sub-questions, answers, a reformulated question, a synthetic answer,
+  answers left to file), or, for the free mode, the mixed example as before.
+- **IPA: statements only on the board.** *Statements only*, in the board's toolbar of an IPA
+  project (on by default), shows the experiential statements without the exploratory notes they
+  are drawn from — the board then reads as the themes being built.
+- A note's *Promote to code* and *Promote to question-cluster* show only where the method has codes
+  and questions.
+
 ## [0.12.0] - 2026-12-15
 
 ### Added

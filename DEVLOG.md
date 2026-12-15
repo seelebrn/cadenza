@@ -4382,3 +4382,20 @@ before); IPA without the Codes panel; AQA keeping the board, codes and case comp
   scrolls when it is taller than the window.
 - Two test projects (IPA mid-step 7, AQA mid-canevas) were made from the example's interviews for the
   user to try. 628 tests pass.
+
+### Folders, statements and examples by method (2026-12-15)
+
+From the user's trying of 0.12.0:
+- In IPA, each interview gets its folder when imported, and every interview when a project switches
+  to IPA (`ensureInterviewFolders`; a folder already named after the participant is kept); a new
+  experiential statement lands in its interview's folder (`fileStatementInFolder`, applied in the
+  store's note actions, in the same undo step). Exploratory notes are left unfiled: they are not
+  what gets grouped into themes.
+- The board's *Statements only* (IPA, on by default) leaves the exploratory notes out before cards
+  are placed, so they leave no gaps: 66 notes otherwise filled the board's grid.
+- *Promote to code / question-cluster* show only where the method has them.
+- One example project per method (`openExample(method)`): an ATI/ATR one made from the mixed example
+  (its question-clusters turned into themes, a reflexive journal instead of the templated notes), the
+  IPA and AQA test projects; the free mode keeps the mixed example. Checked by opening each in
+  `electron .`: the debug launch from `out/main` resolves `resources/` wrongly, as it always did.
+- 630 tests pass.

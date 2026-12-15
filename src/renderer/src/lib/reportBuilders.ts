@@ -857,8 +857,10 @@ function clusterNotes(ctx: DraftContext, node: CategoryRecord): NoteRecord[] {
 
 /** Every passage filed directly under a category — via a member code
  * (rolled up with its own sub-codes: a member code stands in for its whole
- * branch, same reasoning as the cross-case matrix) or as a raw segment —
- * each once. Not its sub-clusters': they get their own sections. */
+ * branch, same reasoning as the cross-case matrix), as a raw segment, or as
+ * the passage of a note filed there (a hypothesis made of commented
+ * passages, in Kaufmann) — each once. Not its sub-clusters': they get their
+ * own sections. */
 function categoryQuotes(ctx: DraftContext, node: CategoryRecord): DraftQuote[] {
   const quotes: DraftQuote[] = []
   for (const codeId of node.codeIds) {
@@ -866,6 +868,11 @@ function categoryQuotes(ctx: DraftContext, node: CategoryRecord): DraftQuote[] {
   }
   for (const segmentId of node.segmentIds) {
     const segment = ctx.segmentById.get(segmentId)
+    if (segment) quotes.push(quoteOf(segment))
+  }
+  for (const note of clusterNotes(ctx, node)) {
+    const at = note.attachedTo
+    const segment = at.kind === 'segment' ? ctx.segmentById.get(at.segmentId) : undefined
     if (segment) quotes.push(quoteOf(segment))
   }
   return uniqueQuotes(ctx, quotes)

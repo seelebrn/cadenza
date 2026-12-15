@@ -4466,3 +4466,32 @@ note type, clusters, tags) but no place where one interview's sheet reads as a w
   *Compare cases › Side by side* on a hypothesis), its contents become 4 + 3 cards, *Pour bien
   démarrer* becomes part 7, and the Kaufmann card of *Autres démarches* gives way to portraits.
   Checked rendered through LibreOffice; validated against the previous deck.
+
+### Kaufmann, checked against the book (2026-12-15)
+
+The Kaufmann example was coded like a thematic analysis (195 codes, 18 clusters), which his book
+argues against: the "sac à thèmes", counting items, classifying a variation into a box instead of
+using it to understand (his story of Nancy). It was reduced to eight index codes and items; the
+results draft by case then came out empty for hypotheses made only of notes — `categoryQuotes`
+took passages from member codes and raw segments, not from notes filed in the cluster. It now
+takes the passage of each note filed there; the note follows its passage as before.
+
+Reading *L'entretien compréhensif* (1996) itself showed three gaps in how Cadenza presented the
+method. His *fiche* is one sentence or a short passage, the commentary below a line — over two
+thousand of them in a study; "fiche interprétative" and "one sheet per case" are not his words. The
+note type became *Fiche*, the view *the sheets of the interview*, presented as Cadenza's gathering.
+His *phrases récurrentes* (banal phrases said again with the same words, "Ça s'est passé tout
+seul") were missing; the ★ key phrase was closer to his "belles phrases", and stays as *Striking*,
+with a new ↻ *Recurrent* tag beside it. And his *plan évolutif*, written from the start and redone
+six to eight times, into which the sheets are filed at the end (with several entries if need be),
+had no place: the example's hypotheses now form that plan (I with three sub-parts, II, III), the
+results draft by theme follows it, and the journal tells its three versions. The three transcripts
+did hold a real recurrent phrase — « tenir », in nearly the same words for Camille and Léa — and a
+contradiction (Thomas trusts his judgement in §14, finds himself far from the seniors' assurance in
+§15), each given a sheet. The guide also says that the draft is a filing of the sheets, not the
+text (he warns against the "rédaction-sandwich"), and that Cadenza reads transcripts where he
+listens to the tapes.
+
+Reported meanwhile: with sheets but no cluster, *Compare cases* asked to "create at least one
+code". In Kaufmann it now opens on clusters, and its empty state explains to create a cluster per
+hypothesis and file the sheets in it.

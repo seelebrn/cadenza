@@ -4,12 +4,13 @@ import { getCases } from '@shared/comparison'
 import { useProjectStore } from '../store/projectStore'
 import { useWorkspaceUiStore } from '../store/workspaceUiStore'
 import { plural, useLanguage, useT } from '../lib/i18n'
-import { buildFiche, buildFicheReport, ficheTypeId, withKeyPhrase } from '../lib/fiche'
+import { buildFiche, buildFicheReport, ficheTypeId, withKeyPhrase, withRecurrent } from '../lib/fiche'
 import { NoteCard } from './NotesPanel'
 
-// The interpretive sheet of one interview (Kaufmann): what is written on the
-// case as a whole, then each commented passage in the order of the text —
-// the sheet read and written in one place, and exported to Word.
+// The fiches of one interview (Kaufmann's: a passage, the commentary below
+// it), gathered by interview: what is written on the case as a whole, then
+// each commented passage in the order of the text — read and written in one
+// place, and exported to Word.
 function FicheView(): JSX.Element {
   const t = useT()
   const language = useLanguage()
@@ -50,7 +51,7 @@ function FicheView(): JSX.Element {
   function ensureFicheType(): string | null {
     const existing = ficheTypeId(useProjectStore.getState().data!)
     if (existing) return existing
-    addNoteCategory('Fiche interprétative', '#d97706')
+    addNoteCategory('Fiche', '#d97706')
     return ficheTypeId(useProjectStore.getState().data!)
   }
 
@@ -67,7 +68,7 @@ function FicheView(): JSX.Element {
     setStatus(null)
     try {
       const report = buildFicheReport(data, which === 'one' ? [fiche.documentId] : 'all', { onlyFicheType, language })
-      const name = which === 'one' ? `${t('Sheet', 'Fiche')} — ${fiche.title}` : `${data.name} — ${t('Sheets', 'Fiches')}`
+      const name = which === 'one' ? `${t('Sheets', 'Fiches')} — ${fiche.title}` : `${data.name} — ${t('Sheets', 'Fiches')}`
       const savedPath = await window.api.export.report(report, format, name)
       setStatus(savedPath ? t(`Exported to ${savedPath}`, `Exporté vers ${savedPath}`) : null)
     } catch (e) {
@@ -81,7 +82,7 @@ function FicheView(): JSX.Element {
     <div className="h-full overflow-y-auto">
       <div className="mx-auto max-w-3xl p-6">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="mr-auto text-lg font-semibold text-slate-900">{t('Interpretive sheet', 'Fiche interprétative')}</h2>
+          <h2 className="mr-auto text-lg font-semibold text-slate-900">{t('Sheets of the interview', 'Fiches de l’entretien')}</h2>
           <select
             className="max-w-xs rounded border border-slate-300 px-2 py-1 text-sm"
             value={fiche.documentId}
@@ -97,8 +98,8 @@ function FicheView(): JSX.Element {
         </div>
         <p className="mt-1 text-sm text-slate-500">
           {t(
-            'One interview read in its own logic: what you write on the case as a whole, then each passage you commented, in the order of the text. Comment a passage from the reader (select it, then Code… › Add a note).',
-            "Un entretien lu dans sa logique propre : ce que vous écrivez sur le cas, puis chaque passage commenté, dans l'ordre du texte. Commentez un passage depuis le lecteur (sélectionnez-le, puis Coder… › Ajouter une note)."
+            'One interview read in its own logic. Each sheet is a passage with your commentary below it, as in Kaufmann; here they are gathered by interview, in the order of the text, after what you write on the case as a whole. Comment a passage from the reader (select it, then Code… › Add a note).',
+            "Un entretien lu dans sa logique propre. Chaque fiche est un passage avec votre commentaire dessous, comme chez Kaufmann ; elles sont ici rassemblées par entretien, dans l'ordre du texte, après ce que vous écrivez sur le cas. Commentez un passage depuis le lecteur (sélectionnez-le, puis Coder… › Ajouter une note)."
           )}
         </p>
 
@@ -106,7 +107,7 @@ function FicheView(): JSX.Element {
           {hasFicheType && (
             <label className="flex items-center gap-1.5 text-slate-600">
               <input type="checkbox" checked={onlyFicheChoice} onChange={(e) => setOnlyFiche(e.target.checked)} />
-              {t('Interpretive sheets and key phrases only', 'Fiches interprétatives et phrases-clés seulement')}
+              {t('Sheets and marked phrases only', 'Fiches et phrases marquées seulement')}
             </label>
           )}
           <span className="ml-auto flex items-center gap-1.5">
@@ -121,10 +122,10 @@ function FicheView(): JSX.Element {
               <option value="pdf">PDF</option>
             </select>
             <button className="rounded border border-slate-300 px-2 py-1 text-xs hover:bg-slate-100" onClick={() => void handleExport('one')}>
-              {t('Export this sheet', 'Exporter cette fiche')}
+              {t('Export this interview', 'Exporter cet entretien')}
             </button>
             <button className="rounded border border-slate-300 px-2 py-1 text-xs hover:bg-slate-100" onClick={() => void handleExport('all')}>
-              {t('Export every sheet', 'Exporter toutes les fiches')}
+              {t('Export every interview', 'Exporter tous les entretiens')}
             </button>
           </span>
         </div>
@@ -179,8 +180,8 @@ function FicheView(): JSX.Element {
           {fiche.entries.length === 0 && (
             <p className="text-sm text-slate-400">
               {t(
-                'No passage commented yet. In the reader, select a passage, then Code… › Add a note, of the Interpretive sheet type.',
-                'Aucun extrait commenté pour l’instant. Dans le lecteur, sélectionnez un passage, puis Coder… › Ajouter une note, de type Fiche interprétative.'
+                'No passage commented yet. In the reader, select a passage, then Code… › Add a note, of the Sheet type.',
+                'Aucun extrait commenté pour l’instant. Dans le lecteur, sélectionnez un passage, puis Coder… › Ajouter une note, de type Fiche.'
               )}
             </p>
           )}
@@ -205,11 +206,26 @@ function FicheView(): JSX.Element {
                   className={`rounded-full border px-2 py-0.5 ${
                     entry.keyPhrase ? 'border-amber-400 bg-amber-50 text-amber-800' : 'border-slate-200 text-slate-400 hover:text-slate-600'
                   }`}
-                  title={t('Mark as a key phrase (tag)', 'Marquer comme phrase-clé (étiquette)')}
+                  title={t(
+                    'A striking phrase — vivid, telling, one to keep for the writing (tag “phrase-clé”)',
+                    'Une phrase marquante — imagée, parlante, à garder pour la rédaction (étiquette « phrase-clé »)'
+                  )}
                   onClick={() => updateNote(entry.note.id, { tags: withKeyPhrase(entry.note.tags, !entry.keyPhrase) })}
                 >
                   {entry.keyPhrase ? '★ ' : '☆ '}
-                  {t('Key phrase', 'Phrase-clé')}
+                  {t('Striking', 'Marquante')}
+                </button>
+                <button
+                  className={`rounded-full border px-2 py-0.5 ${
+                    entry.recurrent ? 'border-teal-500 bg-teal-50 text-teal-800' : 'border-slate-200 text-slate-400 hover:text-slate-600'
+                  }`}
+                  title={t(
+                    'A recurrent phrase: said again from interview to interview, with the same words (Kaufmann). Analysis › Search finds those words in every interview. Tag “phrase récurrente”.',
+                    'Une phrase récurrente : elle revient d’un entretien à l’autre, avec les mêmes mots (Kaufmann). Analyse › Rechercher retrouve ces mots dans tous les entretiens. Étiquette « phrase récurrente ».'
+                  )}
+                  onClick={() => updateNote(entry.note.id, { tags: withRecurrent(entry.note.tags, !entry.recurrent) })}
+                >
+                  ↻ {t('Recurrent', 'Récurrente')}
                 </button>
                 {entry.codeNames.map((name) => (
                   <span key={name} className="rounded bg-slate-100 px-1.5 py-0.5 text-slate-600">

@@ -109,15 +109,17 @@ function ProjectShell(): JSX.Element | null {
               {data.name}
             </h1>
           )}
-          <p className="flex min-w-0 items-center gap-1.5 text-xs text-slate-400">
+          {/* Wraps rather than overflows: in a narrow window the method goes
+              under the file's name instead of over the buttons beside. */}
+          <p className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-slate-400">
             {/* The file's name, not its whole path (on hover): a long path
                 is what crowded the header. */}
-            <span className="truncate" title={filePath ?? undefined}>
+            <span className="min-w-0 max-w-full truncate" title={filePath ?? undefined}>
               {filePath ? filePath.split(/[\\/]/).pop() : t('Not saved yet', 'Pas encore enregistré')}
             </span>
             {/* The method: which tools show. Changing it hides and shows, never deletes. */}
             <select
-              className="flex-shrink-0 rounded border border-slate-200 bg-transparent px-1 py-0 text-xs text-slate-500"
+              className="min-w-0 max-w-full rounded border border-slate-200 bg-transparent px-1 py-0 text-xs text-slate-500"
               title={`${methodLabel(projectMethod(data), t)} — ${methodHint(projectMethod(data), t)} ${t(
                 '(changing it only changes which tools show)',
                 '(la changer ne change que les outils affichés)'

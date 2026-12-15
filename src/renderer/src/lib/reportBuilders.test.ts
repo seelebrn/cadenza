@@ -798,6 +798,22 @@ describe('buildResultsDraftReport', () => {
     expect(textsOf(report, 'prompt').filter((p) => p.includes('characterizes'))).toHaveLength(2)
   })
 
+  it('by case: a cluster made of notes on passages (a hypothesis) shows those passages, each with its note', () => {
+    const data = twoCaseData({
+      codings: [],
+      notes: [
+        makeNote('n1', { answer: 'why first', attachedTo: { kind: 'segment', segmentId: 's1' } }),
+        makeNote('n2', { answer: 'why tired', attachedTo: { kind: 'segment', segmentId: 's4' } })
+      ],
+      categories: [makeCategory('h', { name: 'Hypothesis', noteIds: ['n1', 'n2'] })]
+    })
+    const report = buildResultsDraftReport(data, { ...DRAFT_NONE, axis: 'case', includeNotes: true })
+    expect(textsOf(report, 'heading')).toEqual(['Participants', 'Camille', 'Hypothesis', 'Thomas', 'Hypothesis'])
+    expect(textsOf(report, 'quote')).toEqual(['“first”', '“tired”'])
+    const texts = body(report).map((b) => (b.kind === 'paragraph' ? `${b.lead ?? ''}${b.text}` : ''))
+    expect(texts.findIndex((t) => t.includes('why first'))).toBe(texts.indexOf('“first”') + 1)
+  })
+
   it('by case: says when a case has no coded passages, or when there are no documents', () => {
     const data = makeData({ documents: [makeDoc('d1', { title: 'Case A' })] })
     expect(textsOf(buildResultsDraftReport(data, { ...DRAFT_NONE, axis: 'case' }), 'meta')).toContain(

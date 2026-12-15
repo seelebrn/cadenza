@@ -55,8 +55,9 @@ export const FEATURES: Record<Method, MethodFeatures> = {
     exportModes: ['draft', 'standard'],
     draftAxes: ['question']
   },
-  // The comprehensive interview (Kaufmann): each case read in its own logic,
-  // then cases set side by side; items as an inventory beside codes.
+  // The comprehensive interview (Kaufmann): fiches (a passage, its
+  // commentary) read case by case, hypotheses filed in an evolving plan
+  // (clusters), cases set side by side; a few codes and items as an index.
   kaufmann: {
     codes: true,
     questions: false,
@@ -134,8 +135,8 @@ export function methodHint(method: Method, t: Translate): string {
       )
     case 'kaufmann':
       return t(
-        'Each case first: codes and inventory items, interpretive sheets, cases set side by side, a draft by case.',
-        "Chaque cas d'abord : codes et items d'inventaire, fiches interprétatives, cas mis côte à côte, brouillon par cas."
+        'Each case first: sheets (a passage, its commentary), recurrent phrases, hypotheses filed in an evolving plan; codes and items to find your way.',
+        "Chaque cas d'abord : fiches (un extrait, son commentaire), phrases récurrentes, hypothèses rangées dans un plan évolutif ; codes et items pour se repérer."
       )
     case 'free':
       return t('Every tool, for mixed methods or anything else.', 'Tous les outils, pour les méthodes mixtes ou tout le reste.')

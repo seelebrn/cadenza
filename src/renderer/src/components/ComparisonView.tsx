@@ -71,8 +71,11 @@ function ComparisonView(): JSX.Element | null {
   const attributeNames = useMemo(() => (data ? getAttributeNames(data) : []), [data])
   const isGrouped = groupBy !== '' && attributeNames.includes(groupBy)
   const hasClusters = clusterTree.length > 0
+  // Kaufmann compares hypotheses — clusters holding fiches — not codes,
+  // which are only an index there.
+  const isKaufmann = data?.method === 'kaufmann'
   // Clusters by default when there are some: they are where themes live.
-  const rowsKind: RowsKind = rowsChoice ?? (hasClusters ? 'clusters' : 'codes')
+  const rowsKind: RowsKind = rowsChoice ?? (hasClusters || isKaufmann ? 'clusters' : 'codes')
 
   // The columns: one per case, or one per attribute value when grouped.
   const columns = useMemo<Array<{ key: string; label: string; cases: CaseInfo[] }>>(() => {
@@ -324,10 +327,17 @@ function ComparisonView(): JSX.Element | null {
         </label>
       </div>
 
-      {!hasCases || (mode === 'matrix' && !hasRows) || (mode === 'contrast' && !hasClusters && flatCodes.length === 0) ? (
+      {!hasCases ||
+      (mode === 'matrix' && !hasRows) ||
+      (mode === 'contrast' && !hasClusters && (isKaufmann || flatCodes.length === 0)) ? (
         <div className="flex flex-1 items-center justify-center p-6 text-center text-sm text-slate-400">
           {!hasCases
             ? t('Import at least one document to compare cases.', 'Importez au moins un document pour comparer des cas.')
+            : isKaufmann && !hasClusters && (rowsKind === 'clusters' || mode === 'contrast')
+              ? t(
+                  'Create a cluster for each hypothesis (Board › New cluster, or the Codes and items panel) and file the sheets that feed or contradict it there: the hypotheses are then set against each interview.',
+                  'Créez un cluster par hypothèse (Tableau › Nouveau cluster, ou le panneau Codes et items) et rangez-y les fiches qui la nourrissent ou la contredisent : les hypothèses sont alors confrontées à chaque entretien.'
+                )
             : rowsKind === 'clusters' && mode === 'matrix'
               ? t('Create at least one cluster to compare across cases.', 'Créez au moins un cluster pour comparer les cas.')
               : t('Create at least one code to compare across cases.', 'Créez au moins un code pour comparer les cas.')}

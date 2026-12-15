@@ -4,6 +4,38 @@ All notable changes to Cadenza are documented here, most recent first. This is t
 short, user-facing version — see `DEVLOG.md` for the full narrated development log
 (what was reported, why each fix happened, and how it was verified).
 
+## [0.13.2] - 2026-12-15
+
+### Changed
+- **The Kaufmann example no longer codes systematically.** Its thematic grid (195 codes and items,
+  18 clusters, a thematic map) is gone: the sheets and the plan carry the analysis, with a few codes
+  and items left as an index (night shifts, families, practices such as double-checking).
+- **Kaufmann, closer to the book.** Checked against *L'entretien compréhensif*:
+  - A *fiche* is his: a passage, with the commentary below it. The note type is now *Fiche*, and
+    *Analysis › Sheets* presents itself as the sheets of one interview, gathered by Cadenza — no
+    longer as "one sheet per case", which is not in the book.
+  - A second mark beside ★ (now *Striking*): **↻ Recurrent**, for a phrase said again from interview
+    to interview with the same words — his main tool. *Analysis › Search* finds those words.
+  - The example's hypotheses become an **evolving plan**: parts and sub-parts the sheets are filed in
+    (one with two entries), the recurrent phrase « tenir » heard in all three interviews, a sheet on
+    a contradiction in Thomas's interview, and a journal telling how the plan was redone.
+  - The guide's Kaufmann part, the site, the README and the method's description say so. The guide
+    adds that the results draft files the sheets without being the text — Kaufmann warns against
+    alternating passage and commentary — and that Cadenza works on transcripts where he listens to
+    the tapes.
+  - The export buttons read *Export this interview* / *Export every interview*.
+
+### Fixed
+- **Compare cases, in Kaufmann, asks for a hypothesis, not a code.** With sheets but no cluster yet,
+  it said "Create at least one code"; it now opens on clusters and explains to create one per
+  hypothesis and file the sheets in it.
+- **Results draft by case: a cluster made of notes now shows their passages.** A hypothesis built from
+  commented passages (no codes) came out empty in each case; its passages now appear, each followed
+  by its note.
+- **In a narrow window, the method no longer overlaps the buttons.** Under the project's name, the
+  file name and the *Method* box go onto two lines when space runs out, instead of the box spilling
+  over the navigation beside them.
+
 ## [0.13.1] - 2026-12-15
 
 ### Added

@@ -4266,3 +4266,65 @@ wraps and grows with the text (height = scrollHeight plus borders, so no stray s
 breaks stripped since names are one line, Enter saves, Esc cancels, the name preselected. Checked in
 a debug instance: a two-line code name shown whole and saved; a board cluster renamed; Esc leaves
 the name unchanged. 586 tests pass.
+
+### Is Cadenza ready for IPA 2022? (2026-12-14)
+
+The user asked whether Cadenza suits the 2022 edition of IPA (Smith, Flowers & Larkin): exploratory
+notes, experiential statements, personal and group experiential themes (PETs, GETs). In part. The
+real gap: the getting-started guide said to build GETs as clusters above the PETs and read them in
+*Compare cases › Themes × cases*, but that table read the code hierarchy only, so they never showed.
+Also: a case's statements drowned among everyone's in the Codes panel; no IPA tables to export.
+
+- `getClusterPassages` / `getClusterCaseMatrix` (comparison.ts): a cluster's passages, its codes'
+  (with sub-codes), its notes' and its raw quotes, each once; per case. *Themes × cases* now has
+  cluster rows (nested indented, optionally their codes and notes) and a "Cases" column (2/3);
+  *Contrast side by side* takes a cluster, each passage labeled with its statements.
+- Codes panel *This doc*: codes used in the open document or nowhere yet, the clusters holding them,
+  and empty clusters (a theme just created must not vanish).
+- Export › *IPA tables* (`ipaTables.ts`): a PET table per participant (theme path, statement, quote,
+  §) and the GET tables (overview of clusters × participants, then each GET with each participant's
+  statements). Report tables gained widths, line breaks in cells, padding and repeated headers.
+- Then the user pointed out that IPA works mostly with notes: a passage gets descriptive, linguistic
+  and conceptual comments rather than codes. Two changes followed: notes filed in a cluster count as
+  its passages everywhere (statements can be notes), and the margin's *Notes in full* mode shows
+  each note whole, colored by type, ordered by type, with a wider width of its own.
+
+### The IPA workshop, PETs to GETs (2026-12-14)
+
+The user asked for a place to gather PETs into GETs, after the authors' step 7 (their book, at the
+repo root, ignored by git). Their choices: PETs inferred, participant columns plus GETs, whole PETs
+dragged, and as aids who each GET gathers, the "at least half" rule of thumb (flagged, not enforced)
+and memos.
+
+- `ipaWorkshop.ts`: a PET is the topmost cluster whose passages all come from one interview; a
+  cluster named after a participant (short name or title) is a folder; a GET is any other top-level
+  cluster. A GET holding a single participant's PET so far would read as a PET, so the workshop
+  marks the clusters it uses (`groupTheme`). Gathering nests the PET's cluster in the GET's (board
+  reflowed); taking it out puts it back in its participant's folder.
+- `IpaWorkshopView.tsx`: columns per participant, unfoldable PETs (statements, passages, Go to
+  passage), GET cards with participant chips, n/N, the half flag, PET list, memo (a note tagged "IPA
+  workshop", on the GET or the project). The IPA tables export reads the GETs the same way and
+  names the PETs not gathered yet.
+- Checked in a debug instance on a notes-only IPA project (three exploratory notes per passage,
+  statements as notes, PETs in participant folders): gathering, the half flag, release, unfolding,
+  memo, one Undo per gathering, persistence after reopening.
+
+### The AQA workspace (2026-12-15)
+
+Asked whether the workshop should be shared with AQA, I advised a separate space; the user asked
+for it before the release. Their choices: canevas on the left, answers in the middle, synthesis on
+the right; answers to file, the canevas's evolution and corpus coverage; the synthetic answer taken
+up by the results draft. What they miss most: seeing the canevas at once, filing answers quickly.
+
+- `aqaCanevas.ts`: the tree of question-clusters (a question inside a theme starts a branch), each
+  question's answer notes (oldest first) and the interviews they and its filed passages cover; the
+  unfiled answers are notes with a question under no question-cluster.
+- `renameCategory` keeps a question's earlier wording with its date (`formerNames`); a question's
+  `synthesis` is written in the workspace. The results draft shows both at the head of the
+  question's section, the synthesis replacing the prompt to introduce it.
+- `AqaWorkspaceView.tsx`: add questions and sub-questions, coverage per question (unanswered in
+  amber), answers to file dragged onto a question or made into one, answers by interview with
+  passage and §, the interviews not yet questioned, Reformulate, the synthesis and the wording
+  history. Checked in a debug instance on an AQA test project, then the results draft in Word.
+- The getting-started guide's IPA and AQA slides describe the new screens, with new screenshots.
+- 610 tests pass.

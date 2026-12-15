@@ -6,6 +6,8 @@ short, user-facing version — see `DEVLOG.md` for the full narrated development
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-15
+
 ### Added
 - **An AQA workspace** (Analysis → *AQA: questions*), for Paillé & Mucchielli's analysis through
   analytic questioning. On the left, the canevas: every question-cluster, nested, with how many

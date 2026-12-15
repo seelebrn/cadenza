@@ -36,6 +36,10 @@ function ProjectShell(): JSX.Element | null {
   const t = useT()
 
   const [isEditingName, setIsEditingName] = useState(false)
+  // A project made before methods existed: offered a method once. Choosing
+  // one (or keeping "free") records it in the project, so it isn't asked
+  // again; "Later" only hides it until the project is opened again.
+  const [methodLaterFor, setMethodLaterFor] = useState<string | null>(null)
   const [nameDraft, setNameDraft] = useState('')
 
   // Ctrl/Cmd+Z to undo, Ctrl/Cmd+Shift+Z (and Ctrl+Y, the common Windows
@@ -208,6 +212,37 @@ function ProjectShell(): JSX.Element | null {
           </div>
         </div>
       </header>
+
+      {data.method === undefined && methodLaterFor !== data.id && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-sky-200 bg-sky-50 px-4 py-2 text-sm text-sky-900">
+          <span>
+            {t(
+              'This project has no method yet: every tool shows. Choose its method to see only the tools it uses —',
+              "Ce projet n'a pas encore de méthode : tous les outils s'affichent. Choisissez sa méthode pour ne voir que les siens —"
+            )}
+          </span>
+          {(['thematic', 'ipa', 'aqa'] as Method[]).map((m) => (
+            <button
+              key={m}
+              className="rounded border border-sky-300 bg-white px-2 py-0.5 text-xs font-medium hover:bg-sky-100"
+              title={methodHint(m, t)}
+              onClick={() => setMethod(m)}
+            >
+              {methodShortLabel(m, t)}
+            </button>
+          ))}
+          <button
+            className="rounded border border-sky-300 bg-white px-2 py-0.5 text-xs hover:bg-sky-100"
+            title={methodHint('free', t)}
+            onClick={() => setMethod('free')}
+          >
+            {t('Keep every tool (free)', 'Garder tous les outils (Libre)')}
+          </button>
+          <button className="ml-auto text-xs text-sky-700 hover:underline" onClick={() => setMethodLaterFor(data.id)}>
+            {t('Later', 'Plus tard')}
+          </button>
+        </div>
+      )}
 
       {error && (
         <div className="border-b border-red-300 bg-red-50 px-4 py-2 text-sm text-red-700">

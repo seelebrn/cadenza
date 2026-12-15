@@ -1,4 +1,15 @@
-import { Document, HeadingLevel, Packer, Paragraph, Table, TableCell, TableRow, TextRun, WidthType } from 'docx'
+import {
+  Document,
+  HeadingLevel,
+  Packer,
+  Paragraph,
+  Table,
+  TableCell,
+  TableLayoutType,
+  TableRow,
+  TextRun,
+  WidthType
+} from 'docx'
 import type { Report, ReportBlock } from '../../shared/reportModel'
 
 const HEADING_LEVEL_BY_BLOCK_LEVEL = {
@@ -19,6 +30,10 @@ const INTRO_COLOR = '64748B'
 // quotes and notes read as one dense block; a little space after each
 // (in twentieths of a point: 120 = 6pt) keeps them apart.
 const PARAGRAPH_AFTER = 120
+// The text width of an A4 page with 2.54 cm margins (Letter's is a little more).
+const TABLE_WIDTH_TWIPS = 9026
+// A little room inside table cells (twentieths of a point), as in the HTML.
+const CELL_MARGINS = { top: 40, bottom: 40, left: 80, right: 80 }
 
 function blockToDocxElement(block: ReportBlock): Paragraph | Table {
   if (block.kind === 'heading') {
@@ -63,15 +78,30 @@ function blockToDocxElement(block: ReportBlock): Paragraph | Table {
     return new Paragraph({ spacing: { after: PARAGRAPH_AFTER }, children: [...lead, new TextRun({ text: block.text })] })
   }
 
-  // Table.
+  // Table. A cell's lines are paragraphs of their own; the header row comes
+  // back at the top of each page a long table runs onto; given widths fix
+  // the columns (in twentieths of a point, out of the text width of an A4
+  // or Letter page with Word's default margins).
+  const lines = (text: string, bold = false): Paragraph[] =>
+    text.split('\n').map((line) => new Paragraph({ children: [new TextRun({ text: line, bold })] }))
+  const columnWidths = block.widths?.map((w) => Math.round((TABLE_WIDTH_TWIPS * w) / 100))
+  const cellWidth = (i: number): { width?: { size: number; type: (typeof WidthType)['DXA'] } } =>
+    columnWidths?.[i] !== undefined ? { width: { size: columnWidths[i], type: WidthType.DXA } } : {}
   const headerRow = new TableRow({
-    children: block.headers.map(
-      (h) => new TableCell({ children: [new Paragraph({ children: [new TextRun({ text: h, bold: true })] })] })
-    )
+    tableHeader: true,
+    children: block.headers.map((h, i) => new TableCell({ ...cellWidth(i), margins: CELL_MARGINS, children: lines(h, true) }))
   })
   const bodyRows = block.rows.map(
-    (row) => new TableRow({ children: row.map((cell) => new TableCell({ children: [new Paragraph(cell)] })) })
+    (row) => new TableRow({ children: row.map((cell, i) => new TableCell({ ...cellWidth(i), margins: CELL_MARGINS, children: lines(cell) })) })
   )
+  if (columnWidths) {
+    return new Table({
+      rows: [headerRow, ...bodyRows],
+      columnWidths,
+      layout: TableLayoutType.FIXED,
+      width: { size: TABLE_WIDTH_TWIPS, type: WidthType.DXA }
+    })
+  }
   return new Table({ rows: [headerRow, ...bodyRows], width: { size: 100, type: WidthType.PERCENTAGE } })
 }
 

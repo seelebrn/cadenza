@@ -16,7 +16,9 @@ export type ReportBlockStyle = 'normal' | 'quote' | 'meta' | 'label' | 'prompt' 
 export type ReportBlock =
   | { kind: 'heading'; level: 1 | 2 | 3 | 4; text: string; color?: string }
   | { kind: 'paragraph'; text: string; style?: ReportBlockStyle; lead?: string }
-  | { kind: 'table'; headers: string[]; rows: string[][] }
+  // A cell's line breaks ("\n") start a new line within it. widths: each
+  // column's share of the page width, in percent (even columns otherwise).
+  | { kind: 'table'; headers: string[]; rows: string[][]; widths?: number[] }
 
 export interface Report {
   title: string
@@ -55,7 +57,7 @@ export function renderReportToHtml(report: Report): string {
   p.prompt { background: #fef9c3; color: #713f12; padding: 4px 8px; margin: 0.9em 0 0.4em; }
   p.intro { font-style: italic; color: #64748b; }
   table { border-collapse: collapse; margin: 0.8em 0; width: 100%; }
-  th, td { border: 1px solid #cbd5e1; padding: 4px 8px; text-align: left; font-size: 13px; }
+  th, td { border: 1px solid #cbd5e1; padding: 4px 8px; text-align: left; vertical-align: top; font-size: 13px; }
   th { background: #f1f5f9; }
 </style>
 </head>
@@ -76,11 +78,13 @@ function renderBlockToHtml(block: ReportBlock): string {
     const lead = block.lead ? `<strong>${escapeHtml(block.lead)}</strong>` : ''
     return `<p${cls}>${lead}${escapeHtml(block.text)}</p>`
   }
-  const headerRow = `<tr>${block.headers.map((h) => `<th>${escapeHtml(h)}</th>`).join('')}</tr>`
+  const cellHtml = (text: string): string => escapeHtml(text).replace(/\n/g, '<br>')
+  const colgroup = block.widths ? `<colgroup>${block.widths.map((w) => `<col style="width:${w}%">`).join('')}</colgroup>` : ''
+  const headerRow = `<thead><tr>${block.headers.map((h) => `<th>${cellHtml(h)}</th>`).join('')}</tr></thead>`
   const bodyRows = block.rows
-    .map((row) => `<tr>${row.map((cell) => `<td>${escapeHtml(cell)}</td>`).join('')}</tr>`)
+    .map((row) => `<tr>${row.map((cell) => `<td>${cellHtml(cell)}</td>`).join('')}</tr>`)
     .join('')
-  return `<table>${headerRow}${bodyRows}</table>`
+  return `<table>${colgroup}${headerRow}<tbody>${bodyRows}</tbody></table>`
 }
 
 export { HEADING_SIZE_PX }

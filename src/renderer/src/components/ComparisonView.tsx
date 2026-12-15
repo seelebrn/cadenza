@@ -2,40 +2,74 @@ import { useMemo, useState } from 'react'
 import { useProjectStore } from '../store/projectStore'
 import { useWorkspaceUiStore } from '../store/workspaceUiStore'
 import { flattenCodeTree } from '@shared/codeTree'
-import { getCaseGroups, getCases, getCodeCaseMatrix, getCodeGroupMatrix, type CaseInfo } from '@shared/comparison'
+import { getCaseGroups, getCases, getClusterCaseMatrix, getClusterPassages, getCodeCaseMatrix, type CaseInfo } from '@shared/comparison'
 import { getAttributeNames } from '@shared/documentOps'
 import { retrieveByCode } from '@shared/retrieval'
+import { buildClusterTree, type ClusterTreeNode } from '../lib/clusterTree'
 import { useRowWindow } from '../lib/useRowWindow'
-import type { CodeRetrievalResult } from '@shared/retrieval'
+import type { Segment } from '@shared/types'
 
 /** Phase 7 — cross-case comparison. A "case" is simply a document (no
  * separate case/participant concept exists in the data model, and this
  * matches how documents are already used everywhere else). Two linked
  * sub-views:
- *  - "Themes × cases": an IPA-style Group Experiential Themes table, using
- *    the existing code hierarchy as the theming structure (a parent code
- *    as a superordinate theme, its children as sub-themes) rather than a
- *    second, category-based rollup — count of coded passages per code per
- *    case, click a cell to see the actual quotes.
- *  - "Contrast one code": a Kaufmann-style side-by-side reading — pick one
- *    code, see every case's instances of it in its own column, including
- *    cases with none, since absence across cases is itself meaningful.
+ *  - "Themes × cases": one row per cluster (nested clusters indented, and
+ *    optionally the codes filed in each) or per code, one column per case,
+ *    the number of passages in each cell and, last, in how many cases the
+ *    row appears. With clusters as the themes this is IPA's group
+ *    experiential themes table: a group theme gathering personal themes
+ *    shows, case by case, who contributes to it. It used to read the code
+ *    hierarchy only, so themes built as clusters (as the getting-started
+ *    guide advises) never showed in it.
+ *  - "Contrast": a Kaufmann-style side-by-side reading — pick one cluster
+ *    or code, see every case's passages in its own column, including cases
+ *    with none, since absence across cases is itself meaningful.
  * Both can be grouped by a case attribute (see DocumentRecord.attributes):
  * one column per attribute value instead of per case — "what do the
  * nurses say vs. the managers". */
+
+type RowsKind = 'clusters' | 'codes'
+
+interface MatrixRow {
+  key: string
+  kind: 'cluster' | 'code' | 'note'
+  id: string
+  name: string
+  color: string
+  depth: number
+  /** Passages per document (only documents with some). */
+  counts: Map<string, number>
+}
+
+interface ContrastPassage {
+  key: string
+  documentId: string
+  documentTitle: string
+  segment: Segment
+  /** For a cluster, the codes that put the passage there. */
+  via: string
+}
+
 function ComparisonView(): JSX.Element | null {
   const data = useProjectStore((s) => s.data)
   const goToPassage = useWorkspaceUiStore((s) => s.goToPassage)
 
   const [mode, setMode] = useState<'matrix' | 'contrast'>('matrix')
   const [includeDescendants, setIncludeDescendants] = useState(true)
-  const [contrastCodeId, setContrastCodeId] = useState('')
+  // 'cluster:<id>' or 'code:<id>', or '' before a choice.
+  const [contrastTarget, setContrastTarget] = useState('')
   const [groupBy, setGroupBy] = useState('')
+  const [rowsChoice, setRowsChoice] = useState<RowsKind | null>(null)
+  const [showClusterCodes, setShowClusterCodes] = useState(false)
 
   const flatCodes = useMemo(() => (data ? flattenCodeTree(data.codes) : []), [data])
+  const clusterTree = useMemo(() => (data ? buildClusterTree(data.categories) : []), [data])
   const cases = useMemo(() => (data ? getCases(data) : []), [data])
   const attributeNames = useMemo(() => (data ? getAttributeNames(data) : []), [data])
   const isGrouped = groupBy !== '' && attributeNames.includes(groupBy)
+  const hasClusters = clusterTree.length > 0
+  // Clusters by default when there are some: they are where themes live.
+  const rowsKind: RowsKind = rowsChoice ?? (hasClusters ? 'clusters' : 'codes')
 
   // The columns: one per case, or one per attribute value when grouped.
   const columns = useMemo<Array<{ key: string; label: string; cases: CaseInfo[] }>>(() => {
@@ -46,56 +80,154 @@ function ComparisonView(): JSX.Element | null {
     return cases.map((c) => ({ key: c.documentId, label: c.documentTitle, cases: [c] }))
   }, [data, cases, isGrouped, groupBy])
 
-  const matrix = useMemo(() => {
-    const map = new Map<string, { count: number; caseCount: number }>()
-    if (!data) return map
-    const codeIds = flatCodes.map((f) => f.code.id)
-    if (isGrouped) {
-      for (const cell of getCodeGroupMatrix(data, codeIds, groupBy, includeDescendants)) {
-        map.set(`${cell.codeId}:${cell.value}`, { count: cell.count, caseCount: cell.caseCount })
+  const rows = useMemo<MatrixRow[]>(() => {
+    if (!data) return []
+    const codeCounts = (codeIds: string[], rollUp: boolean): Map<string, Map<string, number>> => {
+      const byCode = new Map<string, Map<string, number>>()
+      for (const cell of getCodeCaseMatrix(data, codeIds, rollUp)) {
+        const counts = byCode.get(cell.codeId) ?? new Map<string, number>()
+        counts.set(cell.documentId, cell.count)
+        byCode.set(cell.codeId, counts)
       }
-    } else {
-      for (const cell of getCodeCaseMatrix(data, codeIds, includeDescendants)) {
-        map.set(`${cell.codeId}:${cell.documentId}`, { count: cell.count, caseCount: 1 })
+      return byCode
+    }
+    if (rowsKind === 'codes') {
+      const byCode = codeCounts(
+        flatCodes.map((f) => f.code.id),
+        includeDescendants
+      )
+      return flatCodes.map(({ code, depth }) => ({
+        key: `code:${code.id}`,
+        kind: 'code',
+        id: code.id,
+        name: code.name,
+        color: code.color,
+        depth,
+        counts: byCode.get(code.id) ?? new Map()
+      }))
+    }
+    const byCluster = getClusterCaseMatrix(data, includeDescendants)
+    // A code filed in a cluster stands for its whole branch, as everywhere
+    // a cluster is read — hence rolled up whatever the checkbox says.
+    const byCode = showClusterCodes ? codeCounts(data.codes.map((c) => c.id), true) : new Map()
+    const codeById = new Map(data.codes.map((c) => [c.id, c]))
+    const noteById = new Map(data.notes.map((n) => [n.id, n]))
+    const segmentDocument = new Map(data.segments.map((seg) => [seg.id, seg.documentId]))
+    const noteColor = new Map(data.noteCategories.map((c) => [c.id, c.color]))
+    const out: MatrixRow[] = []
+    const walk = (node: ClusterTreeNode, depth: number, path: string): void => {
+      out.push({
+        key: `${path}cluster:${node.id}`,
+        kind: 'cluster',
+        id: node.id,
+        name: node.name,
+        color: node.color,
+        depth,
+        counts: byCluster.get(node.id) ?? new Map()
+      })
+      for (const child of node.children) walk(child, depth + 1, `${path}${node.id}/`)
+      if (showClusterCodes) {
+        for (const codeId of node.codeIds) {
+          const code = codeById.get(codeId)
+          if (!code) continue
+          out.push({
+            key: `${path}${node.id}/code:${code.id}`,
+            kind: 'code',
+            id: code.id,
+            name: code.name,
+            color: code.color,
+            depth: depth + 1,
+            counts: byCode.get(code.id) ?? new Map()
+          })
+        }
+        // Notes filed in it — experiential statements written as notes.
+        for (const noteId of node.noteIds) {
+          const note = noteById.get(noteId)
+          if (note?.attachedTo.kind !== 'segment') continue
+          const documentId = segmentDocument.get(note.attachedTo.segmentId)
+          if (!documentId) continue
+          out.push({
+            key: `${path}${node.id}/note:${note.id}`,
+            kind: 'note',
+            id: note.id,
+            name: (note.question?.trim() || note.answer.trim()).replace(/\s+/g, ' '),
+            color: (note.noteCategoryId && noteColor.get(note.noteCategoryId)) || '#64748b',
+            depth: depth + 1,
+            counts: new Map([[documentId, 1]])
+          })
+        }
       }
     }
-    return map
-  }, [data, flatCodes, includeDescendants, isGrouped, groupBy])
+    for (const root of clusterTree) walk(root, 0, '')
+    return out
+  }, [data, rowsKind, flatCodes, clusterTree, includeDescendants, showClusterCodes])
 
-  const contrastResults = useMemo(() => {
-    if (!data || !contrastCodeId) return []
-    return retrieveByCode(data, contrastCodeId, { includeDescendants })
-  }, [data, contrastCodeId, includeDescendants])
+  const contrastPassages = useMemo<ContrastPassage[]>(() => {
+    if (!data || !contrastTarget) return []
+    const colon = contrastTarget.indexOf(':')
+    const kind = contrastTarget.slice(0, colon)
+    const id = contrastTarget.slice(colon + 1)
+    if (kind === 'cluster') {
+      const nameOf = new Map(data.codes.map((c) => [c.id, c.name]))
+      const noteOf = new Map(data.notes.map((n) => [n.id, (n.question?.trim() || n.answer.trim()).replace(/\s+/g, ' ')]))
+      return getClusterPassages(data, id, includeDescendants).map((p) => ({
+        key: p.segment.id,
+        documentId: p.documentId,
+        documentTitle: p.documentTitle,
+        segment: p.segment,
+        via: [...p.codeIds.map((c) => nameOf.get(c) ?? ''), ...p.noteIds.map((n) => noteOf.get(n) ?? '')]
+          .filter(Boolean)
+          .join(' · ')
+      }))
+    }
+    return retrieveByCode(data, id, { includeDescendants }).map((r) => ({
+      key: r.codingId,
+      documentId: r.documentId,
+      documentTitle: r.documentTitle,
+      segment: r.segment,
+      via: ''
+    }))
+  }, [data, contrastTarget, includeDescendants])
 
   const contrastByCase = useMemo(() => {
-    const byDoc = new Map<string, CodeRetrievalResult[]>()
-    for (const r of contrastResults) {
-      const list = byDoc.get(r.documentId) ?? []
-      list.push(r)
-      byDoc.set(r.documentId, list)
-    }
+    const byDoc = new Map<string, ContrastPassage[]>()
+    for (const p of contrastPassages) byDoc.set(p.documentId, [...(byDoc.get(p.documentId) ?? []), p])
     return byDoc
-  }, [contrastResults])
+  }, [contrastPassages])
 
-  function goToSegment(documentId: string, start: number, end: number, text: string): void {
-    goToPassage({ documentId, start, end, text })
-  }
-
-  function openContrastFor(codeId: string): void {
-    setContrastCodeId(codeId)
+  function openContrastFor(row: MatrixRow): void {
+    // A note is one passage: open it where it is.
+    if (row.kind === 'note' && data) {
+      const note = data.notes.find((n) => n.id === row.id)
+      const segment =
+        note?.attachedTo.kind === 'segment'
+          ? data.segments.find((seg) => seg.id === (note.attachedTo as { segmentId: string }).segmentId)
+          : undefined
+      if (segment) {
+        goToPassage({ documentId: segment.documentId, start: segment.start, end: segment.end, text: segment.text })
+      }
+      return
+    }
+    setContrastTarget(`${row.kind}:${row.id}`)
     setMode('contrast')
   }
 
-  const rows = useRowWindow(flatCodes.length, 37)
+  const rowWindow = useRowWindow(rows.length, 37)
 
   if (!data) return null
 
   const hasCases = cases.length > 0
-  const hasCodes = flatCodes.length > 0
+  const hasRows = rowsKind === 'clusters' ? hasClusters : flatCodes.length > 0
+  const clusterOptions: Array<{ id: string; name: string; depth: number }> = []
+  const collect = (node: ClusterTreeNode, depth: number): void => {
+    clusterOptions.push({ id: node.id, name: node.name, depth })
+    node.children.forEach((child) => collect(child, depth + 1))
+  }
+  clusterTree.forEach((root) => collect(root, 0))
 
   return (
     <div className="flex h-full flex-col overflow-hidden">
-      <div className="flex flex-wrap items-center gap-4 border-b border-slate-200 px-4 py-2 text-sm">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-slate-200 px-4 py-2 text-sm">
         <button
           className={mode === 'matrix' ? 'font-semibold text-slate-900' : 'text-slate-400 hover:text-slate-600'}
           onClick={() => setMode('matrix')}
@@ -106,8 +238,26 @@ function ComparisonView(): JSX.Element | null {
           className={mode === 'contrast' ? 'font-semibold text-slate-900' : 'text-slate-400 hover:text-slate-600'}
           onClick={() => setMode('contrast')}
         >
-          Contrast one code
+          Contrast side by side
         </button>
+        {mode === 'matrix' && (
+          <span className="flex overflow-hidden rounded border border-slate-300 text-xs">
+            <button
+              className={`px-2 py-0.5 ${rowsKind === 'clusters' ? 'bg-slate-700 text-white' : 'hover:bg-slate-100'}`}
+              title="One row per cluster, nested clusters indented under theirs"
+              onClick={() => setRowsChoice('clusters')}
+            >
+              Clusters
+            </button>
+            <button
+              className={`px-2 py-0.5 ${rowsKind === 'codes' ? 'bg-slate-700 text-white' : 'hover:bg-slate-100'}`}
+              title="One row per code or item, sub-codes indented under theirs"
+              onClick={() => setRowsChoice('codes')}
+            >
+              Codes
+            </button>
+          </span>
+        )}
         <label
           className="ml-auto flex items-center gap-1 text-xs text-slate-500"
           title={
@@ -131,34 +281,53 @@ function ComparisonView(): JSX.Element | null {
             ))}
           </select>
         </label>
-        <label className="flex items-center gap-1 text-xs text-slate-500">
+        {mode === 'matrix' && rowsKind === 'clusters' && (
+          <label
+            className="flex items-center gap-1 text-xs text-slate-500"
+            title="Under each cluster, the codes and notes filed in it (an IPA theme's experiential statements), each with its own counts"
+          >
+            <input type="checkbox" checked={showClusterCodes} onChange={(e) => setShowClusterCodes(e.target.checked)} />
+            Show their codes and notes
+          </label>
+        )}
+        <label
+          className="flex items-center gap-1 text-xs text-slate-500"
+          title={
+            rowsKind === 'clusters' && mode === 'matrix'
+              ? 'Count a cluster’s nested clusters in it: a group theme then holds the passages of the personal themes it gathers'
+              : 'Count a code’s sub-codes in it (and a cluster’s nested clusters)'
+          }
+        >
           <input
             type="checkbox"
             checked={includeDescendants}
             onChange={(e) => setIncludeDescendants(e.target.checked)}
           />
-          Roll up sub-codes
+          {rowsKind === 'clusters' && mode === 'matrix' ? 'Include nested clusters' : 'Roll up sub-codes and nested clusters'}
         </label>
       </div>
 
-      {!hasCases || !hasCodes ? (
+      {!hasCases || (mode === 'matrix' && !hasRows) || (mode === 'contrast' && !hasClusters && flatCodes.length === 0) ? (
         <div className="flex flex-1 items-center justify-center p-6 text-center text-sm text-slate-400">
           {!hasCases
             ? 'Import at least one document to compare cases.'
-            : 'Create at least one code to compare across cases.'}
+            : rowsKind === 'clusters' && mode === 'matrix'
+              ? 'Create at least one cluster to compare across cases.'
+              : 'Create at least one code to compare across cases.'}
         </div>
       ) : mode === 'matrix' ? (
-        <div ref={rows.scrollRef} className="relative flex-1 overflow-auto p-4" onScroll={rows.onScroll}>
-          <p className="mb-3 text-xs text-slate-400">
-            {isGrouped
-              ? `How many coded passages each code/item has across the cases with each value of “${groupBy}” (and in how many of those cases). Click a cell to see the actual quotes side by side.`
-              : 'How many coded passages each code/item has in each case (document). Click a cell to see the actual quotes side by side.'}
+        <div ref={rowWindow.scrollRef} className="relative flex-1 overflow-auto p-4" onScroll={rowWindow.onScroll}>
+          <p className="mb-3 max-w-3xl text-xs text-slate-400">
+            {rowsKind === 'clusters'
+              ? 'How many passages each cluster holds in each case — those coded with the codes filed in it, those its notes are on, and the quotes filed in it as they are — and, last, in how many cases it appears. With your themes as clusters, this is the group experiential themes table of IPA: a group theme shows who contributes to it. Click a cell to read the passages side by side.'
+              : 'How many coded passages each code/item has in each case, and in how many cases it appears. Click a cell to read the passages side by side.'}
+            {isGrouped && ` Columns: the cases with each value of “${groupBy}” (and in how many of them).`}
           </p>
           <table className="min-w-full border-collapse text-xs">
             <thead>
               <tr>
                 <th className="sticky left-0 z-10 border-b border-slate-200 bg-white p-2 text-left font-medium text-slate-500">
-                  Code / item
+                  {rowsKind === 'clusters' ? 'Cluster' : 'Code / item'}
                 </th>
                 {columns.map((col) => (
                   <th
@@ -174,58 +343,88 @@ function ComparisonView(): JSX.Element | null {
                     )}
                   </th>
                 ))}
+                <th
+                  className="whitespace-nowrap border-b border-l border-slate-200 p-2 text-left font-medium text-slate-500"
+                  title="In how many cases this appears"
+                >
+                  Cases
+                </th>
               </tr>
             </thead>
             {/* Only the rows in view are rendered (useRowWindow): hence rows
-                of one height and a code column of one width, which would
+                of one height and a name column of one width, which would
                 otherwise follow whichever names happen to be on screen. */}
-            <tbody ref={rows.bodyRef}>
-              {rows.spacerBefore > 0 && <tr style={{ height: rows.spacerBefore }} aria-hidden />}
-              {flatCodes.slice(rows.firstRow, rows.lastRow).map(({ code, depth }) => (
-                <tr key={code.id} data-row className="h-9 hover:bg-slate-50">
-                  <td
-                    className="sticky left-0 z-10 border-b border-slate-100 bg-white px-2 py-0"
-                    style={{ paddingLeft: `${depth * 14 + 8}px` }}
-                    title={code.name}
-                  >
-                    <span className="flex w-72 items-center gap-1.5">
-                      <span
-                        className="inline-block h-2 w-2 flex-shrink-0 rounded-full"
-                        style={{ backgroundColor: code.color }}
-                      />
-                      <span className="truncate">{code.name}</span>
-                    </span>
-                  </td>
-                  {columns.map((col) => {
-                    const cell = matrix.get(`${code.id}:${col.key}`)
-                    return (
-                      <td key={col.key} className="border-b border-slate-100 px-2 py-0">
-                        {cell ? (
-                          <button
-                            className="rounded bg-slate-100 px-1.5 py-0.5 font-medium text-slate-700 hover:bg-slate-200"
-                            title={
-                              isGrouped
-                                ? `${cell.count} passage${cell.count === 1 ? '' : 's'} in ${cell.caseCount} of ${col.cases.length} case${col.cases.length === 1 ? '' : 's'} — see them side by side`
-                                : 'See these passages side by side'
-                            }
-                            onClick={() => openContrastFor(code.id)}
-                          >
-                            {cell.count}
-                            {isGrouped && (
-                              <span className="ml-1 font-normal text-slate-400">
-                                {cell.caseCount}/{col.cases.length}
-                              </span>
-                            )}
-                          </button>
-                        ) : (
-                          <span className="text-slate-300">—</span>
-                        )}
-                      </td>
-                    )
-                  })}
-                </tr>
-              ))}
-              {rows.spacerAfter > 0 && <tr style={{ height: rows.spacerAfter }} aria-hidden />}
+            <tbody ref={rowWindow.bodyRef}>
+              {rowWindow.spacerBefore > 0 && <tr style={{ height: rowWindow.spacerBefore }} aria-hidden />}
+              {rows.slice(rowWindow.firstRow, rowWindow.lastRow).map((row) => {
+                const caseTotal = cases.filter((c) => (row.counts.get(c.documentId) ?? 0) > 0).length
+                return (
+                  <tr key={row.key} data-row className="h-9 hover:bg-slate-50">
+                    <td
+                      className="sticky left-0 z-10 border-b border-slate-100 bg-white px-2 py-0"
+                      style={{ paddingLeft: `${row.depth * 14 + 8}px` }}
+                      title={row.name}
+                    >
+                      <span className="flex w-72 items-center gap-1.5">
+                        <span
+                          className={`inline-block h-2 w-2 flex-shrink-0 ${row.kind === 'cluster' ? 'rounded-sm' : 'rounded-full'}`}
+                          style={{ backgroundColor: row.kind === 'note' ? undefined : row.color }}
+                        >
+                          {row.kind === 'note' && (
+                            <span className="-mt-1 block text-[10px] leading-none" style={{ color: row.color }}>
+                              ✎
+                            </span>
+                          )}
+                        </span>
+                        <span
+                          className={`truncate ${row.kind === 'cluster' && rowsKind === 'clusters' ? 'font-medium text-slate-800' : 'text-slate-600'} ${row.kind === 'note' ? 'italic' : ''}`}
+                        >
+                          {row.name}
+                        </span>
+                      </span>
+                    </td>
+                    {columns.map((col) => {
+                      let count = 0
+                      let caseCount = 0
+                      for (const c of col.cases) {
+                        const n = row.counts.get(c.documentId) ?? 0
+                        count += n
+                        if (n > 0) caseCount++
+                      }
+                      return (
+                        <td key={col.key} className="border-b border-slate-100 px-2 py-0">
+                          {count > 0 ? (
+                            <button
+                              className="rounded bg-slate-100 px-1.5 py-0.5 font-medium text-slate-700 hover:bg-slate-200"
+                              title={
+                                isGrouped
+                                  ? `${count} passage${count === 1 ? '' : 's'} in ${caseCount} of ${col.cases.length} case${col.cases.length === 1 ? '' : 's'} — see them side by side`
+                                  : row.kind === 'note'
+                                    ? 'Go to the passage this note is on'
+                                    : 'See these passages side by side'
+                              }
+                              onClick={() => openContrastFor(row)}
+                            >
+                              {count}
+                              {isGrouped && (
+                                <span className="ml-1 font-normal text-slate-400">
+                                  {caseCount}/{col.cases.length}
+                                </span>
+                              )}
+                            </button>
+                          ) : (
+                            <span className="text-slate-300">—</span>
+                          )}
+                        </td>
+                      )
+                    })}
+                    <td className="whitespace-nowrap border-b border-l border-slate-100 px-2 py-0 text-slate-500">
+                      {caseTotal > 0 ? `${caseTotal}/${cases.length}` : <span className="text-slate-300">—</span>}
+                    </td>
+                  </tr>
+                )
+              })}
+              {rowWindow.spacerAfter > 0 && <tr style={{ height: rowWindow.spacerAfter }} aria-hidden />}
             </tbody>
           </table>
         </div>
@@ -233,25 +432,38 @@ function ComparisonView(): JSX.Element | null {
         <div className="flex flex-1 flex-col overflow-hidden">
           <div className="flex items-center gap-3 border-b border-slate-200 px-4 py-2 text-sm">
             <select
-              className="rounded border border-slate-300 px-2 py-1"
-              value={contrastCodeId}
-              onChange={(e) => setContrastCodeId(e.target.value)}
+              className="max-w-full rounded border border-slate-300 px-2 py-1"
+              value={contrastTarget}
+              onChange={(e) => setContrastTarget(e.target.value)}
             >
-              <option value="">Choose a code/item…</option>
-              {flatCodes.map(({ code, depth }) => (
-                <option key={code.id} value={code.id}>
-                  {'—'.repeat(depth)} {code.name} ({code.kind})
-                </option>
-              ))}
+              <option value="">Choose a cluster or a code…</option>
+              {clusterOptions.length > 0 && (
+                <optgroup label="Clusters">
+                  {clusterOptions.map((c) => (
+                    <option key={c.id} value={`cluster:${c.id}`}>
+                      {'—'.repeat(c.depth)} {c.name}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              {flatCodes.length > 0 && (
+                <optgroup label="Codes & items">
+                  {flatCodes.map(({ code, depth }) => (
+                    <option key={code.id} value={`code:${code.id}`}>
+                      {'—'.repeat(depth)} {code.name} ({code.kind})
+                    </option>
+                  ))}
+                </optgroup>
+              )}
             </select>
           </div>
           <div className="flex-1 overflow-auto p-4">
-            {contrastCodeId === '' && (
+            {contrastTarget === '' && (
               <p className="text-sm text-slate-400">
-                Pick a code/item to see how every case addresses it, side by side.
+                Pick a cluster or a code to see how every case addresses it, side by side.
               </p>
             )}
-            {contrastCodeId !== '' && (
+            {contrastTarget !== '' && (
               <div className="flex gap-3 overflow-x-auto pb-2">
                 {columns.map((col) => {
                   const results = col.cases.flatMap((c) => contrastByCase.get(c.documentId) ?? [])
@@ -271,12 +483,20 @@ function ComparisonView(): JSX.Element | null {
                           </p>
                         )}
                         {results.map((r) => (
-                          <div key={r.codingId} className="rounded border border-slate-100 bg-white p-2 text-xs">
+                          <div key={r.key} className="rounded border border-slate-100 bg-white p-2 text-xs">
                             {isGrouped && <p className="mb-0.5 text-[10px] text-slate-400">{r.documentTitle}</p>}
+                            {r.via && <p className="mb-0.5 font-medium text-slate-600">{r.via}</p>}
                             <p className="italic text-slate-700">&ldquo;{r.segment.text}&rdquo;</p>
                             <button
                               className="mt-1 text-slate-400 hover:text-slate-600 hover:underline"
-                              onClick={() => goToSegment(r.documentId, r.segment.start, r.segment.end, r.segment.text)}
+                              onClick={() =>
+                                goToPassage({
+                                  documentId: r.documentId,
+                                  start: r.segment.start,
+                                  end: r.segment.end,
+                                  text: r.segment.text
+                                })
+                              }
                             >
                               Go to passage →
                             </button>

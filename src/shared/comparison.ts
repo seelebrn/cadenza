@@ -7,7 +7,9 @@
 // one document (matches how documents are already used everywhere else:
 // one transcript per import).
 
-import type { ProjectData } from './types'
+import type { ProjectData, Segment } from './types'
+import { getDescendantCategoryIds } from './categoryOps'
+import { getDescendantCodeIds } from './retrieval'
 
 export interface CaseInfo {
   documentId: string
@@ -150,4 +152,101 @@ export function getCodeGroupMatrix(
     for (const [value, cell] of counts) results.push({ codeId, value, count: cell.count, caseCount: cell.caseCount })
   }
   return results
+}
+
+export interface ClusterPassage {
+  documentId: string
+  documentTitle: string
+  segment: Segment
+  /** The cluster's codes applied to this passage (a member code or one of
+   * its sub-codes; with sub-clusters, theirs too), in codebook order —
+   * empty for a quote filed under the cluster as it is. */
+  codeIds: string[]
+  /** The cluster's notes on this passage — IPA students often write their
+   * experiential statements as notes rather than codes, and file those. */
+  noteIds: string[]
+}
+
+/** Every passage a cluster holds: those coded with one of its codes (each
+ * member code with its own sub-codes, as everywhere a cluster is read), the
+ * passages its notes are on, and the quotes filed under it as they are —
+ * each passage once, whatever the number of its codes and notes. With `includeSubclusters`, its nested clusters'
+ * passages too: a group theme's passages are those of the themes it
+ * gathers. Document title order, then position, like retrieveByCode. */
+export function getClusterPassages(data: ProjectData, categoryId: string, includeSubclusters: boolean): ClusterPassage[] {
+  const clusterIds = includeSubclusters
+    ? [categoryId, ...getDescendantCategoryIds(data.categories, categoryId)]
+    : [categoryId]
+  const clusters = data.categories.filter((c) => clusterIds.includes(c.id))
+  const codeOrder = new Map(data.codes.map((c, i) => [c.id, i]))
+  const codeIds = new Set<string>()
+  for (const cluster of clusters) {
+    for (const id of cluster.codeIds) {
+      if (!codeOrder.has(id)) continue
+      codeIds.add(id)
+      for (const sub of getDescendantCodeIds(data.codes, id)) codeIds.add(sub)
+    }
+  }
+  const segmentById = new Map(data.segments.map((s) => [s.id, s]))
+  const titleOf = new Map(data.documents.map((d) => [d.id, d.title]))
+  const bySegment = new Map<string, ClusterPassage>()
+  const passageFor = (segment: Segment): ClusterPassage => {
+    let passage = bySegment.get(segment.id)
+    if (!passage) {
+      passage = {
+        documentId: segment.documentId,
+        documentTitle: titleOf.get(segment.documentId) ?? '(deleted document)',
+        segment,
+        codeIds: [],
+        noteIds: []
+      }
+      bySegment.set(segment.id, passage)
+    }
+    return passage
+  }
+  for (const coding of data.codings) {
+    if (!codeIds.has(coding.codeId)) continue
+    const segment = segmentById.get(coding.segmentId)
+    if (!segment) continue
+    const passage = passageFor(segment)
+    if (!passage.codeIds.includes(coding.codeId)) passage.codeIds.push(coding.codeId)
+  }
+  const noteById = new Map(data.notes.map((n) => [n.id, n]))
+  for (const cluster of clusters) {
+    for (const noteId of cluster.noteIds) {
+      const note = noteById.get(noteId)
+      if (note?.attachedTo.kind !== 'segment') continue
+      const segment = segmentById.get(note.attachedTo.segmentId)
+      if (!segment) continue
+      const passage = passageFor(segment)
+      if (!passage.noteIds.includes(noteId)) passage.noteIds.push(noteId)
+    }
+    for (const segmentId of cluster.segmentIds) {
+      const segment = segmentById.get(segmentId)
+      if (segment) passageFor(segment)
+    }
+  }
+  const passages = [...bySegment.values()]
+  const noteTime = (id: string): string => noteById.get(id)?.createdAt ?? ''
+  for (const p of passages) {
+    p.codeIds.sort((a, b) => codeOrder.get(a)! - codeOrder.get(b)!)
+    p.noteIds.sort((a, b) => noteTime(a).localeCompare(noteTime(b)))
+  }
+  return passages.sort((a, b) => a.documentTitle.localeCompare(b.documentTitle) || a.segment.start - b.segment.start)
+}
+
+/** For each cluster, how many of its passages (see getClusterPassages)
+ * fall in each case — the clusters × cases matrix: IPA's group experiential
+ * themes table when the clusters are the themes. Only cases with at least
+ * one passage. */
+export function getClusterCaseMatrix(data: ProjectData, includeSubclusters: boolean): Map<string, Map<string, number>> {
+  const matrix = new Map<string, Map<string, number>>()
+  for (const cluster of data.categories) {
+    const counts = new Map<string, number>()
+    for (const p of getClusterPassages(data, cluster.id, includeSubclusters)) {
+      counts.set(p.documentId, (counts.get(p.documentId) ?? 0) + 1)
+    }
+    matrix.set(cluster.id, counts)
+  }
+  return matrix
 }

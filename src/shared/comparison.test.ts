@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { getCaseGroups, getCases, getCodeCaseMatrix, getCodeGroupMatrix, UNSET_ATTRIBUTE_LABEL } from './comparison'
-import type { CodeNode, DocumentRecord, ProjectData, Segment } from './types'
+import {
+  getCaseGroups,
+  getCases,
+  getClusterCaseMatrix,
+  getClusterPassages,
+  getCodeCaseMatrix,
+  getCodeGroupMatrix,
+  UNSET_ATTRIBUTE_LABEL
+} from './comparison'
+import type { CategoryRecord, CodeNode, DocumentRecord, ProjectData, Segment } from './types'
 
 function makeCode(id: string, overrides: Partial<CodeNode> = {}): CodeNode {
   return { id, kind: 'code', name: id, color: '#fff', definition: '', parentId: null, createdAt: '0', ...overrides }
@@ -151,5 +159,85 @@ describe('comparison by attribute', () => {
     expect(byValue.get('nurse')).toMatchObject({ count: 2, caseCount: 1 })
     expect(byValue.get('manager')).toMatchObject({ count: 1, caseCount: 1 })
     expect(byValue.get(UNSET_ATTRIBUTE_LABEL)).toMatchObject({ count: 1, caseCount: 1 })
+  })
+})
+
+function makeCluster(id: string, overrides: Partial<CategoryRecord> = {}): CategoryRecord {
+  return {
+    id,
+    kind: 'theme',
+    name: id,
+    color: '#000',
+    definition: '',
+    codeIds: [],
+    noteIds: [],
+    segmentIds: [],
+    parentCategoryId: null,
+    createdAt: '0',
+    ...overrides
+  }
+}
+
+describe('clusters across cases', () => {
+  // A group theme "get" gathering two personal themes, one per case: a
+  // statement code in each (with a sub-code in A), and a raw quote in B.
+  const segments: Segment[] = [
+    { id: 's1', documentId: 'a', start: 0, end: 1, text: 'x' },
+    { id: 's2', documentId: 'a', start: 5, end: 6, text: 'y' },
+    { id: 's3', documentId: 'b', start: 0, end: 1, text: 'z' },
+    { id: 's4', documentId: 'b', start: 3, end: 4, text: 'w' }
+  ]
+  const data = makeData({
+    documents: [makeDoc('a', { title: 'A' }), makeDoc('b', { title: 'B' })],
+    segments,
+    codes: [makeCode('stA'), makeCode('subA', { parentId: 'stA' }), makeCode('otherA'), makeCode('stB')],
+    codings: [
+      { id: 'c1', segmentId: 's1', codeId: 'stA', createdAt: '0' },
+      { id: 'c2', segmentId: 's1', codeId: 'otherA', createdAt: '0' },
+      { id: 'c3', segmentId: 's2', codeId: 'subA', createdAt: '0' },
+      { id: 'c4', segmentId: 's3', codeId: 'stB', createdAt: '0' }
+    ],
+    categories: [
+      makeCluster('get'),
+      makeCluster('petA', { parentCategoryId: 'get', codeIds: ['stA', 'otherA'] }),
+      makeCluster('petB', { parentCategoryId: 'get', codeIds: ['stB'], segmentIds: ['s4'] })
+    ]
+  })
+
+  it('lists a cluster\'s passages once each, with the codes that put them there', () => {
+    const passages = getClusterPassages(data, 'petA', false)
+    expect(passages.map((p) => [p.segment.id, p.codeIds])).toEqual([
+      ['s1', ['stA', 'otherA']],
+      ['s2', ['subA']]
+    ])
+    expect(getClusterPassages(data, 'petB', false).map((p) => [p.segment.id, p.codeIds])).toEqual([
+      ['s3', ['stB']],
+      ['s4', []]
+    ])
+  })
+
+  it('takes in nested clusters only when asked', () => {
+    expect(getClusterPassages(data, 'get', false)).toEqual([])
+    expect(getClusterPassages(data, 'get', true).map((p) => p.segment.id)).toEqual(['s1', 's2', 's3', 's4'])
+  })
+
+  it('counts passages per cluster per case', () => {
+    const matrix = getClusterCaseMatrix(data, true)
+    expect(Object.fromEntries(matrix.get('get')!)).toEqual({ a: 2, b: 2 })
+    expect(Object.fromEntries(matrix.get('petA')!)).toEqual({ a: 2 })
+    expect(Object.fromEntries(getClusterCaseMatrix(data, false).get('get')!)).toEqual({})
+  })
+
+  it('counts the passages of the notes filed in a cluster', () => {
+    const withNotes = {
+      ...data,
+      notes: [
+        { id: 'n1', question: null, answer: 'Feeling abandoned', tags: [], noteCategoryId: null, attachedTo: { kind: 'segment', segmentId: 's2' }, createdAt: '1', updatedAt: '1' },
+        { id: 'n2', question: null, answer: 'On the project', tags: [], noteCategoryId: null, attachedTo: { kind: 'project' }, createdAt: '1', updatedAt: '1' }
+      ],
+      categories: [makeCluster('notes', { noteIds: ['n1', 'n2'] })]
+    } as ProjectData
+    const passages = getClusterPassages(withNotes, 'notes', false)
+    expect(passages.map((p) => [p.segment.id, p.codeIds, p.noteIds])).toEqual([['s2', [], ['n1']]])
   })
 })

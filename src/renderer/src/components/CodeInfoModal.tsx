@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useProjectStore } from '../store/projectStore'
 import { useWorkspaceUiStore } from '../store/workspaceUiStore'
 import { getCodeUsageDetail, CODE_USAGE_CONTEXT_WORDS } from '@shared/retrieval'
+import { useLanguage, useT } from '../lib/i18n'
 
 /** The code-info window: double-click a code anywhere it appears (a coded
  * passage in the source text, or a row in the Workspace codebook tree) —
@@ -18,6 +19,8 @@ import { getCodeUsageDetail, CODE_USAGE_CONTEXT_WORDS } from '@shared/retrieval'
  * ProjectShell.tsx) so it works the same regardless of which trigger
  * opened it, and survives switching views while open. */
 function CodeInfoModal(): JSX.Element | null {
+  const t = useT()
+  const language = useLanguage()
   const inspectedCodeId = useWorkspaceUiStore((s) => s.inspectedCodeId)
   const setInspectedCodeId = useWorkspaceUiStore((s) => s.setInspectedCodeId)
   const data = useProjectStore((s) => s.data)
@@ -61,7 +64,7 @@ function CodeInfoModal(): JSX.Element | null {
         <div className="flex items-center gap-2 border-b border-slate-200 px-4 py-3">
           {code && <span className="h-3 w-3 flex-shrink-0 rounded-full" style={{ backgroundColor: code.color }} />}
           <h2 className="flex-1 truncate text-sm font-semibold text-slate-800">
-            {code ? code.name : '(code no longer exists)'}
+            {code ? code.name : t('(code no longer exists)', "(ce code n'existe plus)")}
           </h2>
           {code && (
             <span className="flex-shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] uppercase text-slate-500">
@@ -71,7 +74,7 @@ function CodeInfoModal(): JSX.Element | null {
           <button
             className="flex-shrink-0 rounded px-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
             onClick={close}
-            title="Close"
+            title={t('Close', 'Fermer')}
           >
             ×
           </button>
@@ -85,8 +88,8 @@ function CodeInfoModal(): JSX.Element | null {
           <>
             <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-2 text-xs text-slate-500">
               <span>
-                Used <span className="font-semibold text-slate-800">{usage.count}</span>{' '}
-                time{usage.count === 1 ? '' : 's'}
+                {t('Used', 'Utilisé')} <span className="font-semibold text-slate-800">{usage.count}</span>{' '}
+                {language === 'fr' ? 'fois' : `time${usage.count === 1 ? '' : 's'}`}
               </span>
               <label className="flex items-center gap-1.5">
                 <input
@@ -94,13 +97,18 @@ function CodeInfoModal(): JSX.Element | null {
                   checked={showContext}
                   onChange={(e) => setShowContext(e.target.checked)}
                 />
-                Show {CODE_USAGE_CONTEXT_WORDS} words of context
+                {t(
+                  `Show ${CODE_USAGE_CONTEXT_WORDS} words of context`,
+                  `Afficher ${CODE_USAGE_CONTEXT_WORDS} mots de contexte`
+                )}
               </label>
             </div>
 
             <div className="flex-1 overflow-auto p-4">
               {usage.instances.length === 0 && (
-                <p className="text-center text-sm text-slate-400">Never applied to any text yet.</p>
+                <p className="text-center text-sm text-slate-400">
+                  {t('Never applied to any text yet.', "Appliqué à aucun texte pour l'instant.")}
+                </p>
               )}
               <ul className="space-y-3">
                 {usage.instances.map((instance) => (
@@ -124,7 +132,10 @@ function CodeInfoModal(): JSX.Element | null {
 
         {!code && (
           <p className="p-4 text-sm text-slate-400">
-            This code was deleted while its info window was open.
+            {t(
+              'This code was deleted while its info window was open.',
+              'Ce code a été supprimé pendant que sa fenêtre était ouverte.'
+            )}
           </p>
         )}
       </div>

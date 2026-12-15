@@ -37,7 +37,7 @@ describe('quoteForClipboard', () => {
     ]
   } as unknown as ProjectData
   it('quotes with the short name and paragraph, in French or English', () => {
-    expect(quoteForClipboard(data, { documentId: 'd1', start: 11, text: 'second\nline' }, true)).toBe('« second line » (Camille, §2)')
-    expect(quoteForClipboard(data, { documentId: 'd1', start: 0, text: 'first' }, false)).toBe('“first” (Camille, §1)')
+    expect(quoteForClipboard(data, { documentId: 'd1', start: 11, end: 22, text: 'second\nline' }, true)).toBe('« second line » (Camille, §2)')
+    expect(quoteForClipboard(data, { documentId: 'd1', start: 0, end: 5, text: 'first' }, false)).toBe('“first” (Camille, §1)')
   })
 })

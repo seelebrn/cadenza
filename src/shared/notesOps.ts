@@ -22,6 +22,7 @@ export interface AddNoteInput {
   answer: string
   tags?: string[]
   noteCategoryId?: string | null
+  derivedFrom?: string[]
 }
 
 export function addNote(data: ProjectData, input: AddNoteInput): { data: ProjectData; noteId: string } {
@@ -33,6 +34,7 @@ export function addNote(data: ProjectData, input: AddNoteInput): { data: Project
     tags: input.tags ?? [],
     noteCategoryId: input.noteCategoryId ?? null,
     attachedTo: input.attachedTo,
+    ...(input.derivedFrom && input.derivedFrom.length > 0 ? { derivedFrom: input.derivedFrom } : {}),
     createdAt: now,
     updatedAt: now
   }
@@ -44,6 +46,7 @@ export interface AddNoteToSelectionInput extends SegmentSpan {
   answer: string
   tags?: string[]
   noteCategoryId?: string | null
+  derivedFrom?: string[]
 }
 
 /** Attaches a note to a text span, reusing (or creating) the underlying
@@ -59,7 +62,8 @@ export function addNoteToSelection(
     question: input.question,
     answer: input.answer,
     tags: input.tags,
-    noteCategoryId: input.noteCategoryId
+    noteCategoryId: input.noteCategoryId,
+    derivedFrom: input.derivedFrom
   })
 }
 
@@ -90,7 +94,10 @@ export function deleteNote(data: ProjectData, noteId: string): ProjectData {
   const note = data.notes.find((n) => n.id === noteId)
   if (!note) return data
 
-  const notes = data.notes.filter((n) => n.id !== noteId)
+  // A statement drawn from it no longer points to it.
+  const notes = data.notes
+    .filter((n) => n.id !== noteId)
+    .map((n) => (n.derivedFrom?.includes(noteId) ? { ...n, derivedFrom: n.derivedFrom.filter((id) => id !== noteId) } : n))
   const categories = data.categories.map((cat) => ({
     ...cat,
     noteIds: cat.noteIds.filter((id) => id !== noteId)
@@ -111,7 +118,12 @@ export interface NoteAttachmentDescription {
 
 /** Pure display helper: resolves a note's attachment to a human-readable
  * label (and the verbatim quote, for a segment-attached note). */
-export function describeNoteAttachment(data: ProjectData, note: NoteRecord): NoteAttachmentDescription {
+export function describeNoteAttachment(
+  data: ProjectData,
+  note: NoteRecord,
+  language: 'en' | 'fr' = 'en'
+): NoteAttachmentDescription {
+  const fr = language === 'fr'
   // Narrowed via a local variable — TS discriminated-union narrowing doesn't
   // reliably follow a nested property path like note.attachedTo.kind across
   // repeated note.attachedTo.<field> accesses.
@@ -120,22 +132,25 @@ export function describeNoteAttachment(data: ProjectData, note: NoteRecord): Not
     case 'segment': {
       const segment = data.segments.find((s) => s.id === attachedTo.segmentId)
       const doc = segment ? data.documents.find((d) => d.id === segment.documentId) : undefined
-      return { label: doc ? `Passage in "${doc.title}"` : 'Passage', quote: segment?.text }
+      const label = doc ? (fr ? `Passage dans « ${doc.title} »` : `Passage in "${doc.title}"`) : 'Passage'
+      return { label, quote: segment?.text }
     }
     case 'document': {
       const doc = data.documents.find((d) => d.id === attachedTo.documentId)
-      return { label: doc ? `Document "${doc.title}"` : 'Document' }
+      return { label: doc ? (fr ? `Document « ${doc.title} »` : `Document "${doc.title}"`) : 'Document' }
     }
     case 'code': {
       const code = data.codes.find((c) => c.id === attachedTo.codeId)
-      return { label: code ? `Code "${code.name}"` : 'Code' }
+      return { label: code ? (fr ? `Code « ${code.name} »` : `Code "${code.name}"`) : 'Code' }
     }
     case 'category': {
       const category = data.categories.find((c) => c.id === attachedTo.categoryId)
-      return { label: category ? `Category "${category.name}"` : 'Category' }
+      return {
+        label: category ? (fr ? `Cluster « ${category.name} »` : `Category "${category.name}"`) : fr ? 'Cluster' : 'Category'
+      }
     }
     case 'project':
-      return { label: 'Project' }
+      return { label: fr ? 'Projet' : 'Project' }
   }
 }
 

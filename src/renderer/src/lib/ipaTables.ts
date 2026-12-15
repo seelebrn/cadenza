@@ -19,7 +19,7 @@
 import type { Report, ReportBlock } from '@shared/reportModel'
 import type { CategoryRecord, ProjectData, Segment } from '@shared/types'
 import { getCases, getClusterCaseMatrix, getClusterPassages, type ClusterPassage } from '@shared/comparison'
-import { getParagraphStartOffsets } from '@shared/text'
+import { locateInProject } from '@shared/citation'
 import { buildClusterTree, type ClusterTreeNode } from './clusterTree'
 import { shortCaseNames, type ReportLanguage } from './reportBuilders'
 import { buildIpaWorkshop } from './ipaWorkshop'
@@ -103,7 +103,6 @@ interface IpaContext {
   s: IpaStrings
   caseOrder: string[]
   shortName: Map<string, string>
-  paragraphOffsets: Map<string, number[]>
   codeName: Map<string, string>
   /** A note as a statement: its question and answer, on one line. */
   noteText: Map<string, string>
@@ -112,13 +111,9 @@ interface IpaContext {
 }
 
 /** "§3": the paragraph a passage starts in, counted from 1. */
+/** "§3", or "l. 12" when the project numbers lines. */
 function location(ctx: IpaContext, segment: Segment): string {
-  const offsets = ctx.paragraphOffsets.get(segment.documentId) ?? []
-  let paragraph = 0
-  offsets.forEach((offset, i) => {
-    if (offset <= segment.start) paragraph = i
-  })
-  return `§${paragraph + 1}`
+  return locateInProject(ctx.data, segment.documentId, segment.start, segment.end)
 }
 
 function quoted(ctx: IpaContext, text: string): string {
@@ -296,7 +291,6 @@ export function buildIpaTablesReport(data: ProjectData, options: IpaTablesOption
     s,
     caseOrder: getCases(data).map((c) => c.documentId),
     shortName: shortCaseNames(data.documents),
-    paragraphOffsets: new Map(data.documents.map((d) => [d.id, getParagraphStartOffsets(d.paragraphs)])),
     codeName: new Map(data.codes.map((c) => [c.id, c.name])),
     noteText: new Map(
       data.notes.map((n) => [

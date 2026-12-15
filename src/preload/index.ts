@@ -3,7 +3,7 @@ import type { CadenzaApi } from '../shared/api'
 
 const api: CadenzaApi = {
   project: {
-    create: (name) => ipcRenderer.invoke('project:create', name),
+    create: (name, method) => ipcRenderer.invoke('project:create', name, method),
     openDialog: () => ipcRenderer.invoke('project:open-dialog'),
     openPath: (filePath) => ipcRenderer.invoke('project:open-path', filePath),
     save: (data, assets, filePath) => ipcRenderer.invoke('project:save', data, assets, filePath),
@@ -18,7 +18,8 @@ const api: CadenzaApi = {
     importQdpx: () => ipcRenderer.invoke('project:import-qdpx')
   },
   app: {
-    info: () => ipcRenderer.invoke('app:info')
+    info: () => ipcRenderer.invoke('app:info'),
+    setLanguage: (language) => ipcRenderer.send('app:set-language', language)
   },
   document: {
     importDialog: () => ipcRenderer.invoke('document:import-dialog')

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useFeatures } from '../lib/methods'
 import type { DragEvent } from 'react'
 import { useProjectStore } from '../store/projectStore'
 import { useWorkspaceUiStore } from '../store/workspaceUiStore'
@@ -9,6 +10,9 @@ import { describeNoteAttachment } from '@shared/notesOps'
 import type { CategoryKind, NoteCategoryDef, NoteRecord } from '@shared/types'
 import ClusterRowShell from './ClusterRowShell'
 import RenameDialog from './RenameDialog'
+import { matchingQuestion } from '../lib/aqaCanevas'
+import { dateLocale, useLanguage, useT } from '../lib/i18n'
+import { shortCaseNames } from '../lib/reportBuilders'
 
 const PALETTE = ['#3b82f6', '#f97316', '#8b5cf6', '#22c55e', '#ef4444', '#14b8a6', '#eab308', '#ec4899']
 const CLUSTER_PALETTE = ['#8b5cf6', '#3b82f6', '#22c55e', '#f97316', '#ef4444', '#14b8a6', '#eab308', '#ec4899']
@@ -33,6 +37,7 @@ function parseTags(raw: string): string[] {
 }
 
 function NotesPanel(): JSX.Element {
+  const t = useT()
   const data = useProjectStore((s) => s.data)
   const addNote = useProjectStore((s) => s.addNote)
   const addNoteToSelection = useProjectStore((s) => s.addNoteToSelection)
@@ -42,6 +47,8 @@ function NotesPanel(): JSX.Element {
   // resets the default board's cluster layout to recompute fresh.
   const reparentCategory = useProjectStore((s) => s.reparentCategoryAndReflowBoard)
   const removeNoteFromCategory = useProjectStore((s) => s.removeNoteFromCategoryAndReflowBoard)
+  const fileNoteUnder = useProjectStore((s) => s.addNoteToCategoryAndReflowBoard)
+  const withBatch = useProjectStore((s) => s.withBatch)
 
   const activeSpan = useWorkspaceUiStore((s) => s.activeSpan)
   const clearUi = useWorkspaceUiStore((s) => s.clear)
@@ -60,7 +67,12 @@ function NotesPanel(): JSX.Element {
   // Same theme/question choice Analysis > Clusters and the board's own
   // "+ New cluster" already offer — this form used to hardcode 'theme',
   // making it impossible to create an AQA-style question-cluster from here.
-  const [newClusterKind, setNewClusterKind] = useState<CategoryKind>('theme')
+  // 'folder': a participant's folder (IPA), tied to the interview chosen.
+  const [newClusterKind, setNewClusterKind] = useState<CategoryKind | 'folder'>('theme')
+  const [folderDocumentId, setFolderDocumentId] = useState('')
+  const features = useFeatures()
+  const createFolder = useProjectStore((s) => s.createFolder)
+  const shortNames = useMemo(() => shortCaseNames(data?.documents ?? []), [data?.documents])
   const [isRootDragOver, setIsRootDragOver] = useState(false)
   // At most one form is open under the toolbar; all folded by default so
   // the notes list gets the room. The note form opens by itself when a new
@@ -87,23 +99,29 @@ function NotesPanel(): JSX.Element {
     if (!trimmedAnswer) return
     const tagList = parseTags(tags)
     const q = question.trim() || null
+    // A question worded as one of the canevas's files the note under it at once.
+    const target = data ? matchingQuestion(data, q) : null
 
-    if (activeSpan) {
-      addNoteToSelection(
-        activeSpan.documentId,
-        activeSpan.start,
-        activeSpan.end,
-        activeSpan.text,
-        q,
-        trimmedAnswer,
-        tagList,
-        noteCategoryId
-      )
-    } else if (manualTarget === 'document' && selectedDocumentId) {
-      addNote({ kind: 'document', documentId: selectedDocumentId }, q, trimmedAnswer, tagList, noteCategoryId)
-    } else {
-      addNote({ kind: 'project' }, q, trimmedAnswer, tagList, noteCategoryId)
-    }
+    withBatch(() => {
+      let noteId: string | null
+      if (activeSpan) {
+        noteId = addNoteToSelection(
+          activeSpan.documentId,
+          activeSpan.start,
+          activeSpan.end,
+          activeSpan.text,
+          q,
+          trimmedAnswer,
+          tagList,
+          noteCategoryId
+        )
+      } else if (manualTarget === 'document' && selectedDocumentId) {
+        noteId = addNote({ kind: 'document', documentId: selectedDocumentId }, q, trimmedAnswer, tagList, noteCategoryId)
+      } else {
+        noteId = addNote({ kind: 'project' }, q, trimmedAnswer, tagList, noteCategoryId)
+      }
+      if (noteId && target) fileNoteUnder(target.id, noteId)
+    })
 
     setQuestion('')
     setAnswer('')
@@ -162,6 +180,14 @@ function NotesPanel(): JSX.Element {
 
   function handleCreateCluster(): void {
     const name = newClusterName.trim()
+    if (newClusterKind === 'folder') {
+      const documentId = folderDocumentId || selectedDocumentId || data?.documents[0]?.id
+      if (!documentId) return
+      createFolder(documentId, name || shortNames.get(documentId) || '', '#64748b')
+      setNewClusterName('')
+      setOpenForm(null)
+      return
+    }
     if (!name) return
     createCategory(name, newClusterKind, nextClusterColor(clusters.length))
     setNewClusterName('')
@@ -194,10 +220,14 @@ function NotesPanel(): JSX.Element {
               ? 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100'
               : 'border-slate-300 hover:bg-slate-100'
           }`}
-          title={activeSpan ? 'Write a note on the highlighted passage' : 'Write a note on this document or the project'}
+          title={
+            activeSpan
+              ? t('Write a note on the highlighted passage', 'Écrire une note sur le passage surligné')
+              : t('Write a note on this document or the project', 'Écrire une note sur ce document ou sur le projet')
+          }
           onClick={() => toggleForm('note')}
         >
-          + Note
+          {t('+ Note', '+ Note')}
         </button>
         <button
           className={`rounded border px-2 py-0.5 ${
@@ -205,7 +235,7 @@ function NotesPanel(): JSX.Element {
           }`}
           onClick={() => toggleForm('cluster')}
         >
-          + Cluster
+          {t('+ Cluster', '+ Cluster')}
         </button>
         <span className="flex-1" />
         <button
@@ -214,7 +244,7 @@ function NotesPanel(): JSX.Element {
           }`}
           onClick={() => toggleForm('categories')}
         >
-          Categories ({categories.length}) {openForm === 'categories' ? '▾' : '▸'}
+          {t('Categories', 'Types')} ({categories.length}) {openForm === 'categories' ? '▾' : '▸'}
         </button>
       </div>
 
@@ -225,15 +255,42 @@ function NotesPanel(): JSX.Element {
           <select
             className="rounded border border-slate-300 text-xs"
             value={newClusterKind}
-            title="A theme is an emergent grouping; a question is itself the analytic question (AQA-style) — whatever's filed under it reads as evidence/answers."
-            onChange={(e) => setNewClusterKind(e.target.value as CategoryKind)}
+            title={t(
+              "A theme is an emergent grouping; a question is itself the analytic question (AQA-style) — whatever's filed under it reads as evidence/answers.",
+              'Un thème est un regroupement émergent ; une question est elle-même la question analytique (façon AQA) — ce qui est classé dessous se lit comme éléments de réponse.'
+            )}
+            onChange={(e) => {
+              setNewClusterKind(e.target.value as CategoryKind | 'folder')
+              if (e.target.value === 'folder') setFolderDocumentId(selectedDocumentId ?? data?.documents[0]?.id ?? '')
+            }}
           >
-            <option value="theme">Theme</option>
-            <option value="question">Question</option>
+            <option value="theme">{t('Theme', 'Thème')}</option>
+            {features.questions && <option value="question">{t('Question', 'Question')}</option>}
+            {features.ipa && <option value="folder">{t('Interview folder', "Dossier d'entretien")}</option>}
           </select>
+          {newClusterKind === 'folder' && (
+            <select
+              className="max-w-[8rem] rounded border border-slate-300 text-xs"
+              title={t('The interview this folder stands for', "L'entretien dont c'est le dossier")}
+              value={folderDocumentId}
+              onChange={(e) => setFolderDocumentId(e.target.value)}
+            >
+              {(data?.documents ?? []).map((d) => (
+                <option key={d.id} value={d.id}>
+                  {shortNames.get(d.id) ?? d.title}
+                </option>
+              ))}
+            </select>
+          )}
           <input
-            className="flex-1 rounded border border-slate-300 px-2 py-1 text-xs"
-            placeholder={newClusterKind === 'question' ? 'New analytic question…' : 'New cluster…'}
+            className="min-w-0 flex-1 rounded border border-slate-300 px-2 py-1 text-xs"
+            placeholder={
+              newClusterKind === 'question'
+                ? t('New analytic question…', 'Nouvelle question analytique…')
+                : newClusterKind === 'folder'
+                  ? t("Name (optional: the participant's)", 'Nom (facultatif : celui du participant)')
+                  : t('New cluster…', 'Nouveau cluster…')
+            }
             value={newClusterName}
             onChange={(e) => setNewClusterName(e.target.value)}
             autoFocus
@@ -246,7 +303,7 @@ function NotesPanel(): JSX.Element {
             className="rounded bg-slate-900 px-2 py-1 text-xs font-medium text-white hover:bg-slate-700"
             onClick={handleCreateCluster}
           >
-            Add cluster
+            {t('Add cluster', 'Ajouter le cluster')}
           </button>
         </div>
       )}
@@ -255,10 +312,10 @@ function NotesPanel(): JSX.Element {
         <div className="space-y-1.5 border-b border-slate-200 p-3">
           {activeSpan && (
             <div className="rounded border border-amber-200 bg-amber-50 px-2 py-1.5 text-xs text-amber-800">
-              <p className="font-medium">On the highlighted text:</p>
+              <p className="font-medium">{t('On the highlighted text:', 'Sur le texte surligné :')}</p>
               <p className="line-clamp-3 italic">&ldquo;{activeSpan.text}&rdquo;</p>
               <button className="mt-0.5 text-amber-700 underline" onClick={clearUi}>
-                Clear selection
+                {t('Clear selection', 'Effacer la sélection')}
               </button>
             </div>
           )}
@@ -271,7 +328,7 @@ function NotesPanel(): JSX.Element {
                   disabled={!selectedDocumentId}
                   onChange={() => setManualTarget('document')}
                 />
-                This document
+                {t('This document', 'Ce document')}
               </label>
               <label className="flex items-center gap-1">
                 <input
@@ -279,20 +336,44 @@ function NotesPanel(): JSX.Element {
                   checked={manualTarget === 'project'}
                   onChange={() => setManualTarget('project')}
                 />
-                Project
+                {t('Project', 'Projet')}
               </label>
             </div>
           )}
-          <input
-            className="w-full rounded border border-slate-300 px-2 py-1 text-sm"
-            placeholder="Analytic question (optional — AQA-style)"
-            value={question}
-            onChange={(e) => setQuestion(e.target.value)}
-          />
+          {/* The analytic question: AQA's, not other methods'. */}
+          {features.questions && (
+            <>
+              <input
+                className="w-full rounded border border-slate-300 px-2 py-1 text-sm"
+                placeholder={t('Analytic question (optional — AQA-style)', 'Question analytique (facultative — façon AQA)')}
+                list="canevas-questions"
+                title={t("Pick one of your canevas's questions (AQA), or type a new one", 'Choisissez une des questions de votre canevas (AQA), ou tapez-en une nouvelle')}
+                value={question}
+                onChange={(e) => setQuestion(e.target.value)}
+              />
+              <datalist id="canevas-questions">
+                {clusters
+                  .filter((c) => c.kind === 'question')
+                  .map((c) => (
+                    <option key={c.id} value={c.name} />
+                  ))}
+              </datalist>
+              {question.trim() && data && clusters.some((c) => c.kind === 'question') && (
+                <p className="text-[11px] text-slate-500">
+                  {matchingQuestion(data, question)
+                    ? t('→ Filed under this question of the canevas.', '→ Classée sous cette question du canevas.')
+                    : t(
+                        'Not a question of the canevas: it will wait in Analysis › AQA › Answers to file.',
+                        'Pas une question du canevas : elle attendra dans Analyse › AQA › Réponses à ranger.'
+                      )}
+                </p>
+              )}
+            </>
+          )}
           <textarea
             className="w-full rounded border border-slate-300 px-2 py-1 text-sm"
             rows={3}
-            placeholder="Answer / memo…"
+            placeholder={t('Answer / memo…', 'Réponse / mémo…')}
             value={answer}
             onChange={(e) => setAnswer(e.target.value)}
           />
@@ -302,7 +383,7 @@ function NotesPanel(): JSX.Element {
               value={noteCategoryId ?? ''}
               onChange={(e) => setNoteCategoryId(e.target.value || null)}
             >
-              <option value="">No category</option>
+              <option value="">{t('No category', 'Sans type')}</option>
               {categories.map((cat) => (
                 <option key={cat.id} value={cat.id}>
                   {cat.name}
@@ -311,7 +392,7 @@ function NotesPanel(): JSX.Element {
             </select>
             <input
               className="min-w-0 flex-1 rounded border border-slate-300 px-2 py-1 text-xs"
-              placeholder="tags, comma, separated"
+              placeholder={t('tags, comma, separated', 'étiquettes, séparées, par des virgules')}
               value={tags}
               onChange={(e) => setTags(e.target.value)}
             />
@@ -321,13 +402,13 @@ function NotesPanel(): JSX.Element {
               className="flex-1 rounded bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-700"
               onClick={handleAdd}
             >
-              Add note
+              {t('Add note', 'Ajouter la note')}
             </button>
             <button
               className="rounded border border-slate-300 px-3 py-1.5 text-xs hover:bg-slate-100"
               onClick={() => setOpenForm(null)}
             >
-              Cancel
+              {t('Cancel', 'Annuler')}
             </button>
           </div>
         </div>
@@ -338,8 +419,11 @@ function NotesPanel(): JSX.Element {
       <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 px-2 py-1.5 text-xs text-slate-500">
         <input
           className="min-w-[6rem] flex-1 rounded border border-slate-300 px-2 py-0.5 text-xs"
-          placeholder="Filter notes/clusters…"
-          title="Matches a note's question, text and tags, and cluster names — accents and case ignored"
+          placeholder={t('Filter notes/clusters…', 'Filtrer notes et clusters…')}
+          title={t(
+            "Matches a note's question, text and tags, and cluster names — accents and case ignored",
+            'Cherche dans la question, le texte et les étiquettes des notes, et le nom des clusters — sans tenir compte des accents ni de la casse'
+          )}
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           onKeyDown={(e) => e.key === 'Escape' && setSearchQuery('')}
@@ -347,27 +431,27 @@ function NotesPanel(): JSX.Element {
         <span className="flex overflow-hidden rounded border border-slate-300">
           <button
             className={`px-1.5 py-0.5 ${filterMode === 'document' ? 'bg-slate-700 text-white' : 'hover:bg-slate-100'}`}
-            title="Notes on the open document and its passages"
+            title={t('Notes on the open document and its passages', 'Notes sur le document ouvert et ses passages')}
             onClick={() => setFilterMode('document')}
           >
-            This doc
+            {t('This doc', 'Ce doc')}
           </button>
           <button
             className={`px-1.5 py-0.5 ${filterMode === 'all' ? 'bg-slate-700 text-white' : 'hover:bg-slate-100'}`}
-            title="Every note in the project"
+            title={t('Every note in the project', 'Toutes les notes du projet')}
             onClick={() => setFilterMode('all')}
           >
-            All
+            {t('All', 'Tous')}
           </button>
         </span>
         {categories.length > 0 && (
           <select
             className="w-[5.5rem] rounded border border-slate-300 px-1 py-0.5 text-[11px]"
-            title="Note category"
+            title={t('Note category', 'Type de note')}
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value)}
           >
-            <option value="all">All categories</option>
+            <option value="all">{t('All categories', 'Tous les types')}</option>
             {categories.map((cat) => (
               <option key={cat.id} value={cat.id}>
                 {cat.name}
@@ -388,12 +472,17 @@ function NotesPanel(): JSX.Element {
       >
         {mergedRoots.length === 0 && (
           <p className="p-3 text-center text-sm text-slate-400">
-            {normalizedQuery ? 'Nothing matches that filter.' : 'No notes or clusters yet.'}
+            {normalizedQuery
+              ? t('Nothing matches that filter.', 'Rien ne correspond à ce filtre.')
+              : t('No notes or clusters yet.', 'Aucune note ni aucun cluster pour l’instant.')}
           </p>
         )}
         {mergedRoots.length > 0 && !normalizedQuery && (
           <p className="mb-1 px-1 text-[10px] text-slate-400">
-            Drag a note onto a cluster to file it there, or drop here to move it back out.
+            {t(
+              'Drag a note onto a cluster to file it there, or drop here to move it back out.',
+              'Glissez une note sur un cluster pour l’y classer, ou déposez-la ici pour l’en sortir.'
+            )}
           </p>
         )}
         {mergedRoots.map((entry) =>
@@ -416,6 +505,7 @@ function NotesPanel(): JSX.Element {
 }
 
 function NoteCategoryManager(): JSX.Element {
+  const t = useT()
   const data = useProjectStore((s) => s.data)
   const addNoteCategory = useProjectStore((s) => s.addNoteCategory)
 
@@ -432,20 +522,20 @@ function NoteCategoryManager(): JSX.Element {
 
   return (
     <div className="space-y-1 border-b border-slate-200 px-3 py-2 text-xs">
-      {categories.length === 0 && <p className="text-slate-400">No categories yet.</p>}
+      {categories.length === 0 && <p className="text-slate-400">{t('No categories yet.', 'Aucun type pour l’instant.')}</p>}
       {categories.map((cat) => (
         <NoteCategoryRow key={cat.id} category={cat} />
       ))}
       <div className="flex gap-1 pt-1">
         <input
           className="flex-1 rounded border border-slate-300 px-1.5 py-1"
-          placeholder="New category (e.g. Note Descriptive)…"
+          placeholder={t('New category (e.g. Note Descriptive)…', 'Nouveau type (p. ex. Note descriptive)…')}
           value={newName}
           onChange={(e) => setNewName(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && handleAdd()}
         />
         <button className="rounded bg-slate-900 px-2 text-white" onClick={handleAdd}>
-          Add
+          {t('Add', 'Ajouter')}
         </button>
       </div>
     </div>
@@ -453,6 +543,7 @@ function NoteCategoryManager(): JSX.Element {
 }
 
 function NoteCategoryRow({ category }: { category: NoteCategoryDef }): JSX.Element {
+  const t = useT()
   const renameNoteCategory = useProjectStore((s) => s.renameNoteCategory)
   const setNoteCategoryColor = useProjectStore((s) => s.setNoteCategoryColor)
   const deleteNoteCategory = useProjectStore((s) => s.deleteNoteCategory)
@@ -473,18 +564,18 @@ function NoteCategoryRow({ category }: { category: NoteCategoryDef }): JSX.Eleme
           className="h-3.5 w-3.5 flex-shrink-0 cursor-pointer border-0 bg-transparent p-0"
           value={category.color}
           onChange={(e) => setNoteCategoryColor(category.id, e.target.value)}
-          title="Change color"
+          title={t('Change color', 'Changer la couleur')}
         />
         <button
           className="flex-1 truncate text-left"
           onDoubleClick={() => setIsEditing(true)}
-          title={`${category.name} (double-click to rename)`}
+          title={`${category.name} ${t('(double-click to rename)', '(double-clic pour renommer)')}`}
         >
           {category.name}
         </button>
         {isEditing && (
           <RenameDialog
-            title="Rename note category"
+            title={t('Rename note category', 'Renommer le type de note')}
             initialName={category.name}
             onSave={(name) => renameNoteCategory(category.id, name)}
             onClose={() => setIsEditing(false)}
@@ -492,7 +583,7 @@ function NoteCategoryRow({ category }: { category: NoteCategoryDef }): JSX.Eleme
         )}
         <button
           className="flex-shrink-0 text-red-500 hover:underline"
-          title="Delete category"
+          title={t('Delete category', 'Supprimer le type')}
           onClick={() => setIsConfirmingDelete(true)}
         >
           ×
@@ -501,7 +592,12 @@ function NoteCategoryRow({ category }: { category: NoteCategoryDef }): JSX.Eleme
 
       {isConfirmingDelete && (
         <div className="mt-1 flex items-center gap-1.5 rounded border border-red-200 bg-red-50 px-1.5 py-1">
-          <span className="flex-1 text-slate-700">Delete &quot;{category.name}&quot;? Notes using it become uncategorized.</span>
+          <span className="flex-1 text-slate-700">
+            {t(
+              `Delete "${category.name}"? Notes using it become uncategorized.`,
+              `Supprimer « ${category.name} » ? Les notes de ce type n’en auront plus.`
+            )}
+          </span>
           <button
             className="flex-shrink-0 rounded bg-red-600 px-1.5 py-0.5 font-medium text-white hover:bg-red-500"
             onClick={() => {
@@ -509,13 +605,13 @@ function NoteCategoryRow({ category }: { category: NoteCategoryDef }): JSX.Eleme
               setIsConfirmingDelete(false)
             }}
           >
-            Delete
+            {t('Delete', 'Supprimer')}
           </button>
           <button
             className="flex-shrink-0 rounded border border-slate-300 px-1.5 py-0.5 hover:bg-slate-100"
             onClick={() => setIsConfirmingDelete(false)}
           >
-            Cancel
+            {t('Cancel', 'Annuler')}
           </button>
         </div>
       )}
@@ -547,6 +643,7 @@ interface NoteClusterRowProps {
  * codebook tab's equivalent row via ClusterRowShell — this wrapper's job
  * is just computing which notes belong here. */
 function NoteClusterRow({ node, depth, visibleNotes, matchingNotes, query }: NoteClusterRowProps): JSX.Element {
+  const t = useT()
   const addNoteToCategory = useProjectStore((s) => s.addNoteToCategoryAndReflowBoard)
   const removeNoteFromCategory = useProjectStore((s) => s.removeNoteFromCategoryAndReflowBoard)
 
@@ -566,9 +663,12 @@ function NoteClusterRow({ node, depth, visibleNotes, matchingNotes, query }: Not
       depth={depth}
       memberKind="note"
       isEmpty={memberNotes.length === 0 && node.children.length === 0}
-      emptyPlaceholder="Drag a note onto this row to file it here."
+      emptyPlaceholder={t('Drag a note onto this row to file it here.', 'Glissez une note sur cette ligne pour l’y classer.')}
       otherMemberCount={otherMemberCount}
-      otherMemberTooltip="Codes/quotes filed here — manage in Analysis > Clusters"
+      otherMemberTooltip={t(
+        'Codes/quotes filed here — manage in Analysis > Clusters',
+        'Codes et extraits classés ici — à gérer dans Analyse > Clusters'
+      )}
       onAddMember={addNoteToCategory}
       onRemoveMember={removeNoteFromCategory}
     >
@@ -599,6 +699,8 @@ interface NoteCardProps {
 }
 
 function NoteCard({ note, sourceClusterId, depth = 0 }: NoteCardProps): JSX.Element {
+  const t = useT()
+  const language = useLanguage()
   const data = useProjectStore((s) => s.data)
   const updateNote = useProjectStore((s) => s.updateNote)
   const deleteNote = useProjectStore((s) => s.deleteNote)
@@ -618,7 +720,7 @@ function NoteCard({ note, sourceClusterId, depth = 0 }: NoteCardProps): JSX.Elem
 
   const categories = data?.noteCategories ?? []
   const category = categories.find((c) => c.id === note.noteCategoryId)
-  const description = useMemo(() => (data ? describeNoteAttachment(data, note) : { label: '' }), [data, note])
+  const description = useMemo(() => (data ? describeNoteAttachment(data, note, language) : { label: '' }), [data, note, language])
 
   function commitEdit(): void {
     updateNote(note.id, {
@@ -683,7 +785,7 @@ function NoteCard({ note, sourceClusterId, depth = 0 }: NoteCardProps): JSX.Elem
             </span>
           )}
         </span>
-        <span className="flex-shrink-0">{new Date(note.createdAt).toLocaleString()}</span>
+        <span className="flex-shrink-0">{new Date(note.createdAt).toLocaleString(dateLocale(language))}</span>
       </div>
       {description.quote && <p className="mb-1 italic text-slate-500">&ldquo;{description.quote}&rdquo;</p>}
 
@@ -691,7 +793,7 @@ function NoteCard({ note, sourceClusterId, depth = 0 }: NoteCardProps): JSX.Elem
         <div className="space-y-1">
           <input
             className="w-full rounded border border-slate-300 px-1 py-0.5"
-            placeholder="Analytic question (optional)"
+            placeholder={t('Analytic question (optional)', 'Question analytique (facultative)')}
             value={questionDraft}
             onChange={(e) => setQuestionDraft(e.target.value)}
           />
@@ -703,7 +805,7 @@ function NoteCard({ note, sourceClusterId, depth = 0 }: NoteCardProps): JSX.Elem
           />
           <input
             className="w-full rounded border border-slate-300 px-1 py-0.5"
-            placeholder="tags, comma, separated"
+            placeholder={t('tags, comma, separated', 'étiquettes, séparées, par des virgules')}
             value={tagsDraft}
             onChange={(e) => setTagsDraft(e.target.value)}
           />
@@ -712,7 +814,7 @@ function NoteCard({ note, sourceClusterId, depth = 0 }: NoteCardProps): JSX.Elem
             value={categoryDraft}
             onChange={(e) => setCategoryDraft(e.target.value)}
           >
-            <option value="">No category</option>
+            <option value="">{t('No category', 'Sans type')}</option>
             {categories.map((cat) => (
               <option key={cat.id} value={cat.id}>
                 {cat.name}
@@ -721,16 +823,16 @@ function NoteCard({ note, sourceClusterId, depth = 0 }: NoteCardProps): JSX.Elem
           </select>
           <div className="flex justify-end gap-2">
             <button className="text-slate-500 hover:underline" onClick={() => setIsEditing(false)}>
-              Cancel
+              {t('Cancel', 'Annuler')}
             </button>
             <button className="font-medium text-slate-900 hover:underline" onClick={commitEdit}>
-              Save
+              {t('Save', 'Enregistrer')}
             </button>
           </div>
         </div>
       ) : (
         <>
-          {note.question && <p className="mb-1 font-medium text-slate-700">Q: {note.question}</p>}
+          {note.question && <p className="mb-1 font-medium text-slate-700">{t('Q:', 'Q :')} {note.question}</p>}
           <p className="whitespace-pre-wrap text-slate-700">{note.answer}</p>
           {note.tags.length > 0 && (
             <div className="mt-1 flex flex-wrap gap-1">
@@ -749,33 +851,36 @@ function NoteCard({ note, sourceClusterId, depth = 0 }: NoteCardProps): JSX.Elem
                 setIsEditing(true)
               }}
             >
-              Edit
+              {t('Edit', 'Modifier')}
             </button>
             {note.attachedTo.kind === 'segment' && (
               <button className="text-slate-500 hover:underline" onClick={handlePromote}>
-                Promote to code
+                {t('Promote to code', 'Transformer en code')}
               </button>
             )}
             {(note.question?.trim() || note.answer.trim()) && (
               <button
                 className="text-slate-500 hover:underline"
-                title="Create a question-cluster from this note's question (or its answer, if it has none) and file this note under it as evidence"
+                title={t(
+                  "Create a question-cluster from this note's question (or its answer, if it has none) and file this note under it as evidence",
+                  'Créer un cluster-question à partir de la question de cette note (ou de sa réponse, à défaut) et y classer cette note comme élément de réponse'
+                )}
                 onClick={handlePromoteToQuestionCluster}
               >
-                Promote to question-cluster
+                {t('Promote to question-cluster', 'Transformer en question')}
               </button>
             )}
             {sourceClusterId && (
               <button
                 className="text-slate-500 hover:underline"
-                title="Remove from this cluster"
+                title={t('Remove from this cluster', 'Retirer de ce cluster')}
                 onClick={() => removeNoteFromCategory(sourceClusterId, note.id)}
               >
-                Unfile
+                {t('Unfile', 'Déclasser')}
               </button>
             )}
             <button className="text-red-500 hover:underline" onClick={() => deleteNote(note.id)}>
-              Delete
+              {t('Delete', 'Supprimer')}
             </button>
           </div>
         </>

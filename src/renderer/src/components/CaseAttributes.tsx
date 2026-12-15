@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useProjectStore } from '../store/projectStore'
 import { getAttributeNames, getAttributeValues } from '@shared/documentOps'
+import { useT } from '../lib/i18n'
 
 /** The case attributes of one document (see DocumentRecord.attributes),
  * shown under the reader's title as "Name: value" chips. Click a value to
@@ -8,6 +9,7 @@ import { getAttributeNames, getAttributeValues } from '@shared/documentOps'
  * suggests names and values already used elsewhere in the project so the
  * same attribute is spelled the same way on every case. */
 function CaseAttributes({ documentId }: { documentId: string }): JSX.Element {
+  const t = useT()
   const data = useProjectStore((s) => s.data)
   const setDocumentAttribute = useProjectStore((s) => s.setDocumentAttribute)
   const removeDocumentAttribute = useProjectStore((s) => s.removeDocumentAttribute)
@@ -53,7 +55,10 @@ function CaseAttributes({ documentId }: { documentId: string }): JSX.Element {
           key={name}
           className="group inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-slate-600"
         >
-          <span className="font-medium text-slate-500">{name}:</span>
+          <span className="font-medium text-slate-500">
+            {name}
+            {t(':', ' :')}
+          </span>
           {editingName === name ? (
             <>
               <input
@@ -77,18 +82,18 @@ function CaseAttributes({ documentId }: { documentId: string }): JSX.Element {
           ) : (
             <button
               className={`hover:underline ${value ? '' : 'italic text-slate-400'}`}
-              title="Click to edit"
+              title={t('Click to edit', 'Cliquer pour modifier')}
               onClick={() => {
                 setEditingName(name)
                 setValueDraft(value)
               }}
             >
-              {value || 'not set'}
+              {value || t('not set', 'non renseigné')}
             </button>
           )}
           <button
             className="ml-0.5 text-slate-300 hover:text-slate-600"
-            title="Remove this attribute from this document"
+            title={t('Remove this attribute from this document', 'Retirer cet attribut de ce document')}
             onClick={() => removeDocumentAttribute(documentId, name)}
           >
             ×
@@ -102,7 +107,7 @@ function CaseAttributes({ documentId }: { documentId: string }): JSX.Element {
             autoFocus
             list="attr-names"
             className="w-28 rounded border border-slate-300 px-1 py-0.5 text-xs"
-            placeholder="Attribute (e.g. Role)"
+            placeholder={t('Attribute (e.g. Role)', 'Attribut (p. ex. Rôle)')}
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
             onKeyDown={(e) => e.key === 'Escape' && setIsAdding(false)}
@@ -115,7 +120,7 @@ function CaseAttributes({ documentId }: { documentId: string }): JSX.Element {
           <input
             list="attr-new-values"
             className="w-28 rounded border border-slate-300 px-1 py-0.5 text-xs"
-            placeholder="Value"
+            placeholder={t('Value', 'Valeur')}
             value={newValue}
             onChange={(e) => setNewValue(e.target.value)}
             onKeyDown={(e) => {
@@ -129,10 +134,10 @@ function CaseAttributes({ documentId }: { documentId: string }): JSX.Element {
             ))}
           </datalist>
           <button className="text-slate-700 hover:underline" onClick={commitAdd}>
-            Add
+            {t('Add', 'Ajouter')}
           </button>
           <button className="text-slate-400 hover:underline" onClick={() => setIsAdding(false)}>
-            Cancel
+            {t('Cancel', 'Annuler')}
           </button>
         </span>
       ) : (
@@ -140,15 +145,21 @@ function CaseAttributes({ documentId }: { documentId: string }): JSX.Element {
           className="text-slate-400 hover:text-slate-600 hover:underline"
           title={
             missingElsewhere.length > 0
-              ? `Attributes used on other cases but not this one: ${missingElsewhere.join(', ')}`
-              : 'Record a fact about this case (role, site, age…) to group and compare cases by it'
+              ? t(
+                  `Attributes used on other cases but not this one: ${missingElsewhere.join(', ')}`,
+                  `Attributs utilisés pour d’autres cas mais pas pour celui-ci : ${missingElsewhere.join(', ')}`
+                )
+              : t(
+                  'Record a fact about this case (role, site, age…) to group and compare cases by it',
+                  'Notez une donnée sur ce cas (rôle, terrain, âge…) pour regrouper et comparer les cas selon elle'
+                )
           }
           onClick={() => {
             setNewName(missingElsewhere[0] ?? '')
             setIsAdding(true)
           }}
         >
-          + {entries.length === 0 ? 'Add case attribute' : 'attribute'}
+          + {entries.length === 0 ? t('Add case attribute', 'Ajouter un attribut de cas') : t('attribute', 'attribut')}
         </button>
       )}
     </div>

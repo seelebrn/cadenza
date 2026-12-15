@@ -14,7 +14,9 @@ import { buildClusterTree } from './clusterTree'
 import type { ClusterTreeNode } from './clusterTree'
 import { retrieveByCode } from '@shared/retrieval'
 import { getParagraphStartOffsets, joinParagraphs, quoteInContext } from '@shared/text'
-import { getCases, getCodeCaseMatrix } from '@shared/comparison'
+import { getCases, getClusterPassages, getCodeCaseMatrix } from '@shared/comparison'
+import { locateInProject } from '@shared/citation'
+import { buildIpaWorkshop } from './ipaWorkshop'
 import { getCodeCooccurrenceMatrix } from '@shared/cooccurrence'
 import { flattenCodeTree } from '@shared/codeTree'
 import { getAttributeNames } from '@shared/documentOps'
@@ -498,7 +500,7 @@ export function hasComparisonData(data: ProjectData): boolean {
 // project's method) — which axis fits the analysis is itself a
 // methodological decision the app shouldn't make on the writer's behalf.
 
-export type ResultsDraftAxis = 'theme' | 'case' | 'question'
+export type ResultsDraftAxis = 'theme' | 'case' | 'question' | 'ipa'
 
 export interface ResultsDraftOptions {
   axis: ResultsDraftAxis
@@ -523,17 +525,24 @@ export interface ResultsDraftOptions {
 
 const DRAFT_STRINGS = {
   en: {
-    title: { theme: 'Results draft (by cluster)', case: 'Results draft (by case)', question: 'Results draft (by question)' },
+    title: {
+      theme: 'Results draft (by cluster)',
+      case: 'Results draft (by case)',
+      question: 'Results draft (by question)',
+      ipa: 'Results draft (IPA, by group experiential theme)'
+    },
     introPrompt: {
       theme: '[To write: introduce this cluster in two or three sentences.]',
       parent: '[To write: introduce this cluster and its sub-clusters in two or three sentences.]',
       case: '[To write: introduce this interview (context, interviewee) in two or three sentences.]',
-      question: '[To write: introduce this question in a sentence or two.]'
+      question: '[To write: introduce this question in a sentence or two.]',
+      ipa: '[To write: what this group theme is about, and what the participants share in it.]'
     },
     prompt: {
       theme: '[To write: what does this cluster contribute to the research question?]',
       case: '[To write: what characterizes this case?]',
-      question: '[To write: what does this evidence suggest as an answer?]'
+      question: '[To write: what does this evidence suggest as an answer?]',
+      ipa: '[To write: where the participants converge, and how each one lives it in their own way.]'
     },
     participants: 'Participants',
     participantsMeta: 'Who the interviews are with. Quotes below are signed with these names.',
@@ -551,6 +560,14 @@ const DRAFT_STRINGS = {
     noDocuments: 'No documents yet.',
     nothingFiled: '(nothing filed here yet)',
     synthesis: 'Synthetic answer: ',
+    statement: 'Experiential statement: ',
+    overviewGets: 'Overview of the group experiential themes',
+    groupTheme: 'Group experiential theme',
+    contributors: 'Participants',
+    presence: (n: number, total: number, names: string) =>
+      `Present for ${n} participant${n === 1 ? '' : 's'} of ${total}${n > 0 ? `: ${names}` : ''}.`,
+    noGets: 'No group themes yet: gather the personal themes in Analysis › IPA: PETs → GETs first.',
+    loosePets: 'Personal themes not gathered into a group theme',
     formerNames: 'Earlier wordings of this question: ',
     dateLocale: 'en-GB',
     noPassagesInCase: '(no coded passages in this case yet)',
@@ -568,18 +585,21 @@ const DRAFT_STRINGS = {
     title: {
       theme: 'Brouillon de résultats (par cluster)',
       case: 'Brouillon de résultats (par cas)',
-      question: 'Brouillon de résultats (par question)'
+      question: 'Brouillon de résultats (par question)',
+      ipa: 'Brouillon de résultats (IPA, par thème expérientiel de groupe)'
     },
     introPrompt: {
       theme: '[À rédiger : présenter ce cluster en deux ou trois phrases.]',
       parent: '[À rédiger : présenter ce cluster et ses sous-clusters en deux ou trois phrases.]',
       case: "[À rédiger : présenter cet entretien (contexte, personne interviewée) en deux ou trois phrases.]",
-      question: '[À rédiger : présenter cette question en une ou deux phrases.]'
+      question: '[À rédiger : présenter cette question en une ou deux phrases.]',
+      ipa: '[À rédiger : ce dont parle ce thème de groupe, et ce que les participants y partagent.]'
     },
     prompt: {
       theme: '[À rédiger : ce que ce cluster apporte à la question de recherche.]',
       case: '[À rédiger : ce qui caractérise ce cas.]',
-      question: '[À rédiger : ce que ces éléments suggèrent comme réponse.]'
+      question: '[À rédiger : ce que ces éléments suggèrent comme réponse.]',
+      ipa: '[À rédiger : où les participants convergent, et comment chacun le vit à sa manière.]'
     },
     participants: 'Caractéristiques de la population enquêtée',
     participantsMeta: 'Les personnes interviewées. Les citations ci-dessous sont signées de ces noms.',
@@ -598,6 +618,14 @@ const DRAFT_STRINGS = {
     noDocuments: "Aucun document pour l'instant.",
     nothingFiled: "(rien n'est classé ici pour l'instant)",
     synthesis: 'Réponse synthétique : ',
+    statement: 'Énoncé expérientiel : ',
+    overviewGets: "Vue d'ensemble des thèmes expérientiels de groupe",
+    groupTheme: 'Thème expérientiel de groupe',
+    contributors: 'Participants',
+    presence: (n: number, total: number, names: string) =>
+      `Présent chez ${n} participant${n > 1 ? 's' : ''} sur ${total}${n > 0 ? ` : ${names}` : ''}.`,
+    noGets: "Pas encore de thèmes de groupe : rassemblez d'abord les thèmes personnels dans Analysis › IPA: PETs → GETs.",
+    loosePets: 'Thèmes personnels rassemblés dans aucun thème de groupe',
     formerNames: 'Formulations antérieures de cette question : ',
     dateLocale: 'fr-FR',
     noPassagesInCase: "(aucun passage codé dans ce cas pour l'instant)",
@@ -1150,8 +1178,87 @@ function buildResultsDraftByCase(ctx: DraftContext): ReportBlock[] {
 /** The results-draft export's entry point — see the block comment above
  * for why this is a separate report builder from buildProjectReport rather
  * than another checkbox in it. */
+/** IPA (Smith, Flowers & Larkin, 2022): one section per group experiential
+ * theme, as the IPA workshop sees them; under it, each contributing
+ * participant with the personal theme(s) it gathers, their passages cited
+ * with where they are, each followed by its experiential statements (the
+ * codes and notes filed in the theme). Convergence and divergence are the
+ * writer's to say: that is what the prompts ask. */
+function buildResultsDraftIpa(ctx: DraftContext): ReportBlock[] {
+  const { data, d } = ctx
+  if (ctx.caseOrder.length === 0) return [{ kind: 'paragraph', text: d.noDocuments, style: 'meta' }]
+  const workshop = buildIpaWorkshop(data)
+  if (workshop.gets.length === 0) return [{ kind: 'paragraph', text: d.noGets, style: 'meta' }]
+  const codeName = new Map(data.codes.map((c) => [c.id, c.name]))
+  const noteText = new Map(
+    data.notes.map((n) => [n.id, [n.question?.trim(), n.answer.trim()].filter(Boolean).join(' — ').replace(/\s+/g, ' ')])
+  )
+  const names = (ids: string[]): string => ids.map((id) => caseName(ctx, id)).join(', ')
+  const numbered = useSectionNumbers(workshop.gets.map((g) => g.cluster.name))
+
+  const blocks: ReportBlock[] = [
+    { kind: 'heading', level: 2, text: d.overviewGets },
+    {
+      kind: 'table',
+      headers: [d.groupTheme, d.contributors],
+      rows: workshop.gets.map((g, i) => [
+        numbered ? `${i + 1} ${g.cluster.name}` : g.cluster.name,
+        `${names(g.documentIds)} (${g.documentIds.length}/${ctx.caseOrder.length})`
+      ])
+    }
+  ]
+  workshop.gets.forEach((get, index) => {
+    blocks.push({
+      kind: 'heading',
+      level: 2,
+      text: numbered ? `${index + 1} ${get.cluster.name}` : get.cluster.name,
+      color: get.cluster.color
+    })
+    if (get.cluster.definition.trim()) blocks.push({ kind: 'paragraph', text: get.cluster.definition, style: 'intro' })
+    blocks.push({
+      kind: 'paragraph',
+      text: d.presence(get.documentIds.length, ctx.caseOrder.length, names(get.documentIds)),
+      style: 'meta'
+    })
+    blocks.push({ kind: 'paragraph', text: d.introPrompt.ipa, style: 'prompt' })
+    const passages = getClusterPassages(data, get.cluster.id, true)
+    for (const documentId of get.documentIds) {
+      const own = passages.filter((p) => p.documentId === documentId).sort((a, b) => a.segment.start - b.segment.start)
+      const pets = get.pets.filter((p) => p.documentId === documentId).map((p) => p.cluster.name)
+      blocks.push({ kind: 'paragraph', text: pets.length > 0 ? `${caseName(ctx, documentId)} — ${pets.join(' ; ')}` : caseName(ctx, documentId), style: 'label' })
+      const cap = ctx.options.quotesPerItem
+      const shown = cap > 0 ? own.slice(0, cap) : own
+      for (const p of shown) {
+        const q = quoteOf(p.segment)
+        const fullText = ctx.documentTextById.get(documentId)
+        const body =
+          ctx.options.contextWords > 0 && fullText !== undefined
+            ? quoteInContext(fullText, q.start, q.end, q.text, ctx.options.contextWords)
+            : q.text
+        const where = locateInProject(data, documentId, q.start, q.end)
+        blocks.push({ kind: 'paragraph', text: `${d.openQuote}${body}${d.closeQuote} (${signature(ctx, documentId)}, ${where})`, style: 'quote' })
+        const statements = [...p.codeIds.map((id) => codeName.get(id) ?? ''), ...p.noteIds.map((id) => noteText.get(id) ?? '')].filter(Boolean)
+        for (const statement of statements) blocks.push({ kind: 'paragraph', lead: d.statement, text: statement })
+      }
+      if (shown.length < own.length) blocks.push({ kind: 'paragraph', text: d.hidden(own.length, shown.length), style: 'meta' })
+    }
+    blocks.push({ kind: 'paragraph', text: d.prompt.ipa, style: 'prompt' })
+  })
+  const loose = workshop.cases.flatMap((c) => c.pets.filter((p) => !p.getId).map((p) => `${c.shortName} — ${p.cluster.name}`))
+  if (loose.length > 0) {
+    blocks.push({ kind: 'heading', level: 3, text: d.loosePets })
+    blocks.push({ kind: 'paragraph', text: loose.join(d.listSeparator) })
+  }
+  return blocks
+}
+
 export function buildResultsDraftReport(data: ProjectData, options: ResultsDraftOptions): Report {
   const ctx = makeDraftContext(data, options)
-  const body = options.axis === 'case' ? buildResultsDraftByCase(ctx) : buildResultsDraftByCluster(ctx, options.axis)
+  const body =
+    options.axis === 'case'
+      ? buildResultsDraftByCase(ctx)
+      : options.axis === 'ipa'
+        ? buildResultsDraftIpa(ctx)
+        : buildResultsDraftByCluster(ctx, options.axis)
   return { title: `${data.name} — ${ctx.d.title[options.axis]}`, blocks: [...participantsBlocks(ctx), ...body] }
 }

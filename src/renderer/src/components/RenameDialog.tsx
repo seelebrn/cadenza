@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { useT } from '../lib/i18n'
 
 interface RenameDialogProps {
   /** What is being renamed, for the heading: "Rename code", "Rename cluster"… */
@@ -15,6 +16,7 @@ interface RenameDialogProps {
  * field wraps and grows with the text; a name stays on one line, so Enter
  * saves rather than adding a line break. */
 function RenameDialog({ title, initialName, onSave, onClose }: RenameDialogProps): JSX.Element {
+  const t = useT()
   const [draft, setDraft] = useState(initialName)
   const fieldRef = useRef<HTMLTextAreaElement>(null)
 
@@ -71,16 +73,18 @@ function RenameDialog({ title, initialName, onSave, onClose }: RenameDialogProps
           }}
         />
         <div className="mt-3 flex items-center justify-end gap-2">
-          <span className="mr-auto text-[11px] text-slate-400">Enter to rename, Esc to cancel</span>
+          <span className="mr-auto text-[11px] text-slate-400">
+            {t('Enter to rename, Esc to cancel', 'Entrée pour renommer, Échap pour annuler')}
+          </span>
           <button className="rounded border border-slate-300 px-3 py-1 text-sm hover:bg-slate-100" onClick={onClose}>
-            Cancel
+            {t('Cancel', 'Annuler')}
           </button>
           <button
             className="rounded bg-slate-900 px-3 py-1 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-40"
             onClick={save}
             disabled={!trimmed}
           >
-            Rename
+            {t('Rename', 'Renommer')}
           </button>
         </div>
       </div>

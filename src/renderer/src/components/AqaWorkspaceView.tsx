@@ -2,11 +2,12 @@ import { useEffect, useMemo, useState } from 'react'
 import type { DragEvent } from 'react'
 import { useProjectStore } from '../store/projectStore'
 import { useWorkspaceUiStore } from '../store/workspaceUiStore'
-import { getParagraphStartOffsets } from '@shared/text'
+import { locateInProject } from '@shared/citation'
 import type { NoteRecord } from '@shared/types'
-import { buildAqaCanevas, noteDocumentId, type CanevasQuestion } from '../lib/aqaCanevas'
+import { buildAqaCanevas, foldQuestion, matchingQuestion, noteDocumentId, type CanevasQuestion } from '../lib/aqaCanevas'
 import { shortCaseNames } from '../lib/reportBuilders'
 import RenameDialog from './RenameDialog'
+import { dateLocale, plural, useLanguage, useT } from '../lib/i18n'
 
 // Analysis → AQA: questions — Paillé & Mucchielli's analysis through analytic
 // questioning, where one puts questions to the corpus rather than labels
@@ -20,9 +21,6 @@ import RenameDialog from './RenameDialog'
 
 const NOTE_MIME = 'application/x-cadenza-answer'
 
-function fold(text: string): string {
-  return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[\s?.!:;,]+/g, ' ').trim()
-}
 const SOURCE_MIME = 'application/x-cadenza-answer-source'
 const QUESTION_PALETTE = ['#7c3aed', '#0891b2', '#db2777', '#ca8a04', '#16a34a', '#2563eb', '#ea580c', '#4f46e5']
 
@@ -34,6 +32,7 @@ function AqaWorkspaceView(): JSX.Element | null {
   const withBatch = useProjectStore((s) => s.withBatch)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [newQuestion, setNewQuestion] = useState('')
+  const t = useT()
 
   const canevas = useMemo(() => (data ? buildAqaCanevas(data) : null), [data])
   const shortName = useMemo(() => (data ? shortCaseNames(data.documents) : new Map<string, string>()), [data])
@@ -84,13 +83,15 @@ function AqaWorkspaceView(): JSX.Element | null {
       <div className="flex w-80 flex-shrink-0 flex-col border-r border-slate-200 bg-white">
         <div className="border-b border-slate-200 p-3">
           <p className="mb-2 text-xs text-slate-500">
-            The canevas: the questions you put to the corpus (Paillé &amp; Mucchielli). Reformulate them as the answers
-            come; their earlier wordings are kept.
+            {t(
+              'The canevas: the questions you put to the corpus (Paillé & Mucchielli). Reformulate them as the answers come; their earlier wordings are kept.',
+              'Le canevas : les questions que vous posez au corpus (Paillé & Mucchielli). Reformulez-les à mesure que viennent les réponses ; leurs formulations antérieures sont conservées.'
+            )}
           </p>
           <textarea
             className="w-full resize-none rounded border border-slate-300 px-2 py-1 text-sm"
             rows={2}
-            placeholder="A new question…"
+            placeholder={t('A new question…', 'Une nouvelle question…')}
             value={newQuestion}
             onChange={(e) => setNewQuestion(e.target.value.replace(/[\r\n]+/g, ' '))}
             onKeyDown={(e) => {
@@ -106,16 +107,16 @@ function AqaWorkspaceView(): JSX.Element | null {
               disabled={!newQuestion.trim()}
               onClick={() => addQuestion(null)}
             >
-              Add question
+              {t('Add question', 'Ajouter la question')}
             </button>
             {selected && (
               <button
                 className="rounded border border-slate-300 px-2.5 py-1 text-xs hover:bg-slate-100 disabled:opacity-40"
                 disabled={!newQuestion.trim()}
-                title={`Add it under “${selected.cluster.name}”`}
+                title={t(`Add it under “${selected.cluster.name}”`, `L'ajouter sous « ${selected.cluster.name} »`)}
                 onClick={() => addQuestion(selected.cluster.id)}
               >
-                as a sub-question
+                {t('as a sub-question', 'comme sous-question')}
               </button>
             )}
           </div>
@@ -123,7 +124,10 @@ function AqaWorkspaceView(): JSX.Element | null {
         <div className="flex-1 overflow-y-auto p-2">
           {canevas.questions.length === 0 && (
             <p className="p-2 text-xs text-slate-400">
-              No question yet. Write the first questions you want to put to your interviews above.
+              {t(
+                'No question yet. Write the first questions you want to put to your interviews above.',
+                'Pas encore de question. Écrivez ci-dessus les premières questions que vous voulez poser à vos entretiens.'
+              )}
             </p>
           )}
           {canevas.questions.map((q) => (
@@ -139,12 +143,15 @@ function AqaWorkspaceView(): JSX.Element | null {
 
           <div className="mt-4 border-t border-slate-200 pt-3">
             <p className="px-1 text-xs font-semibold text-slate-600">
-              Answers to file ({canevas.unfiled.length})
+              {t('Answers to file', 'Réponses à ranger')} ({canevas.unfiled.length})
             </p>
             <p className="mb-2 px-1 text-[11px] text-slate-400">
-              Notes with a question, under no question of the canevas yet: drag one onto its question.
+              {t(
+                'Notes with a question, under no question of the canevas yet: drag one onto its question.',
+                'Notes portant une question, encore rangées sous aucune question du canevas : glissez-en une sur sa question.'
+              )}
             </p>
-            {canevas.unfiled.length === 0 && <p className="px-1 text-[11px] text-slate-400">None — all filed.</p>}
+            {canevas.unfiled.length === 0 && <p className="px-1 text-[11px] text-slate-400">{t('None — all filed.', 'Aucune — tout est rangé.')}</p>}
             <div className="space-y-1.5">
               {canevas.unfiled.map((note) => (
                 <AnswerCard
@@ -156,6 +163,10 @@ function AqaWorkspaceView(): JSX.Element | null {
                     return id ? shortName.get(id) ?? '' : ''
                   })()}
                   compact
+                  fileUnder={(() => {
+                    const match = matchingQuestion(data, note.question)
+                    return match ? { name: match.name, file: () => fileAnswer(note.id, match.id, '') } : undefined
+                  })()}
                   onMakeQuestion={() => makeQuestionOf(note)}
                 />
               ))}
@@ -174,7 +185,7 @@ function AqaWorkspaceView(): JSX.Element | null {
             onRemove={(noteId) => removeNoteFromCategory(selected.cluster.id, noteId)}
           />
         ) : (
-          <p className="text-center text-sm text-slate-400">Choose or write a question on the left.</p>
+          <p className="text-center text-sm text-slate-400">{t('Choose or write a question on the left.', 'Choisissez ou écrivez une question à gauche.')}</p>
         )}
       </div>
 
@@ -198,6 +209,8 @@ function QuestionRow({
   onDropAnswer: (noteId: string, sourceId: string) => void
 }): JSX.Element {
   const [isOver, setIsOver] = useState(false)
+  const t = useT()
+  const language = useLanguage()
   const covered = question.documentIds.length
   return (
     <button
@@ -228,11 +241,15 @@ function QuestionRow({
           <span className="block text-slate-800">{question.cluster.name}</span>
           <span
             className={`block text-[11px] ${question.answers.length === 0 ? 'text-amber-700' : 'text-slate-400'}`}
-            title="Answers filed here, and the interviews they (or passages filed here) come from"
+            title={t(
+              'Answers filed here, and the interviews they (or passages filed here) come from',
+              "Réponses rangées ici, et les entretiens d'où elles (ou les passages rangés ici) proviennent"
+            )}
           >
-            {question.answers.length} answer{question.answers.length === 1 ? '' : 's'} · {covered}/{caseCount} interview
-            {caseCount === 1 ? '' : 's'}
-            {question.cluster.synthesis?.trim() ? ' · synthesis written' : ''}
+            {language === 'fr'
+              ? `${plural(language, question.answers.length, 'réponse', 'réponses')} · ${covered}/${caseCount} ${caseCount <= 1 ? 'entretien' : 'entretiens'}`
+              : `${question.answers.length} answer${question.answers.length === 1 ? '' : 's'} · ${covered}/${caseCount} interview${caseCount === 1 ? '' : 's'}`}
+            {question.cluster.synthesis?.trim() ? t(' · synthesis written', ' · synthèse rédigée') : ''}
           </span>
         </span>
       </span>
@@ -249,7 +266,8 @@ function AnswerCard({
   location,
   onRemove,
   onMakeQuestion,
-  underQuestion
+  underQuestion,
+  fileUnder
 }: {
   note: NoteRecord
   sourceId: string
@@ -260,10 +278,13 @@ function AnswerCard({
   onMakeQuestion?: () => void
   /** The question it is shown under: its own question isn't repeated if it is the same. */
   underQuestion?: string
+  /** A question of the canevas worded like the note's own, to file it under in one click. */
+  fileUnder?: { name: string; file: () => void }
 }): JSX.Element {
   const data = useProjectStore((s) => s.data)
   const goToPassage = useWorkspaceUiStore((s) => s.goToPassage)
   const setInspectedNoteId = useWorkspaceUiStore((s) => s.setInspectedNoteId)
+  const t = useT()
   const segment =
     note.attachedTo.kind === 'segment'
       ? data?.segments.find((s) => s.id === (note.attachedTo as { segmentId: string }).segmentId)
@@ -277,7 +298,7 @@ function AnswerCard({
         e.dataTransfer.setData(SOURCE_MIME, sourceId)
         e.dataTransfer.effectAllowed = 'move'
       }}
-      title="Drag onto a question of the canevas"
+      title={t('Drag onto a question of the canevas', 'Glissez sur une question du canevas')}
     >
       {(compact || caseName) && (
         <p className="mb-0.5 text-[10px] font-medium uppercase tracking-wide text-slate-400">
@@ -285,7 +306,7 @@ function AnswerCard({
           {location ? ` · ${location}` : ''}
         </p>
       )}
-      {note.question?.trim() && fold(note.question) !== fold(underQuestion ?? '') && (
+      {note.question?.trim() && foldQuestion(note.question) !== foldQuestion(underQuestion ?? '') && (
         <p className="font-medium text-slate-600">{note.question}</p>
       )}
       <p className={`whitespace-pre-wrap text-slate-800 ${compact ? 'line-clamp-3' : ''}`}>{note.answer}</p>
@@ -296,20 +317,25 @@ function AnswerCard({
             className="hover:text-slate-700 hover:underline"
             onClick={() => goToPassage({ documentId: segment.documentId, start: segment.start, end: segment.end, text: segment.text })}
           >
-            Go to passage →
+            {t('Go to passage →', 'Aller au passage →')}
           </button>
         )}
         <button className="hover:text-slate-700 hover:underline" onClick={() => setInspectedNoteId(note.id)}>
-          Open
+          {t('Open', 'Ouvrir')}
         </button>
-        {onMakeQuestion && (
-          <button className="hover:text-slate-700 hover:underline" onClick={onMakeQuestion} title="Add its question to the canevas, this note as its first answer">
-            Make it a question
+        {fileUnder && (
+          <button className="font-medium text-slate-600 hover:underline" onClick={fileUnder.file} title={t(`File it under “${fileUnder.name}”`, `La ranger sous « ${fileUnder.name} »`)}>
+            {t('File under its question', 'Ranger sous sa question')}
+          </button>
+        )}
+        {onMakeQuestion && !fileUnder && (
+          <button className="hover:text-slate-700 hover:underline" onClick={onMakeQuestion} title={t('Add its question to the canevas, this note as its first answer', 'Ajouter sa question au canevas, avec cette note comme première réponse')}>
+            {t('Make it a question', 'En faire une question')}
           </button>
         )}
         {onRemove && (
-          <button className="ml-auto hover:text-red-600" onClick={onRemove} title="Take this answer off the question (the note stays)">
-            Take off
+          <button className="ml-auto hover:text-red-600" onClick={onRemove} title={t('Take this answer off the question (the note stays)', 'Retirer cette réponse de la question (la note reste)')}>
+            {t('Take off', 'Retirer')}
           </button>
         )}
       </div>
@@ -331,20 +357,16 @@ function QuestionAnswers({
   const data = useProjectStore((s) => s.data)
   const renameCategory = useProjectStore((s) => s.renameCategory)
   const [isRenaming, setIsRenaming] = useState(false)
+  const t = useT()
+  const language = useLanguage()
   if (!data) return null
 
   const caseOrder = new Map(data.documents.map((d) => [d.id, d.importedAt]))
-  const offsets = new Map(data.documents.map((d) => [d.id, getParagraphStartOffsets(d.paragraphs)]))
   const locationOf = (note: NoteRecord): string | undefined => {
     if (note.attachedTo.kind !== 'segment') return undefined
     const segmentId = note.attachedTo.segmentId
     const segment = data.segments.find((s) => s.id === segmentId)
-    if (!segment) return undefined
-    let paragraph = 0
-    ;(offsets.get(segment.documentId) ?? []).forEach((o, i) => {
-      if (o <= segment.start) paragraph = i
-    })
-    return `§${paragraph + 1}`
+    return segment ? locateInProject(data, segment.documentId, segment.start, segment.end) : undefined
   }
   const groups = new Map<string, NoteRecord[]>()
   for (const note of question.answers) {
@@ -362,15 +384,18 @@ function QuestionAnswers({
         <h2 className="flex-1 text-lg font-semibold text-slate-800">{question.cluster.name}</h2>
         <button
           className="flex-shrink-0 rounded border border-slate-300 bg-white px-2 py-0.5 text-xs hover:bg-slate-100"
-          title="Change the wording; the current one is kept in the question's history"
+          title={t(
+            "Change the wording; the current one is kept in the question's history",
+            "Changer la formulation ; l'actuelle est conservée dans l'historique de la question"
+          )}
           onClick={() => setIsRenaming(true)}
         >
-          Reformulate
+          {t('Reformulate', 'Reformuler')}
         </button>
       </div>
       {isRenaming && (
         <RenameDialog
-          title="Reformulate the question"
+          title={t('Reformulate the question', 'Reformuler la question')}
           initialName={question.cluster.name}
           onSave={(name) => renameCategory(question.cluster.id, name)}
           onClose={() => setIsRenaming(false)}
@@ -380,21 +405,26 @@ function QuestionAnswers({
         <p className="mb-2 text-sm italic text-slate-500">{question.cluster.definition}</p>
       )}
       <p className="mb-4 text-xs text-slate-500">
-        {question.answers.length} answer{question.answers.length === 1 ? '' : 's'}, in {question.documentIds.length} of{' '}
-        {caseCount} interview{caseCount === 1 ? '' : 's'}
-        {silent.length > 0 && question.documentIds.length > 0 && ` — not yet asked of: ${silent.join(', ')}`}
+        {language === 'fr'
+          ? `${plural(language, question.answers.length, 'réponse', 'réponses')}, dans ${question.documentIds.length} ${caseCount <= 1 ? 'entretien' : 'entretiens'} sur ${caseCount}`
+          : `${question.answers.length} answer${question.answers.length === 1 ? '' : 's'}, in ${question.documentIds.length} of ${caseCount} interview${caseCount === 1 ? '' : 's'}`}
+        {silent.length > 0 &&
+          question.documentIds.length > 0 &&
+          t(` — not yet asked of: ${silent.join(', ')}`, ` — pas encore posée à : ${silent.join(', ')}`)}
       </p>
       {question.answers.length === 0 && (
         <p className="rounded border border-dashed border-slate-300 p-4 text-center text-sm text-slate-400">
-          No answer yet. In the Workspace, highlight a passage and write a note with this question and your answer —
-          or drag one of the answers to file (on the left) onto this question.
+          {t(
+            'No answer yet. In the Workspace, highlight a passage and write a note with this question and your answer — or drag one of the answers to file (on the left) onto this question.',
+            "Pas encore de réponse. Dans l'Espace de travail, surlignez un passage et écrivez une note avec cette question et votre réponse — ou glissez sur cette question l'une des réponses à ranger (à gauche)."
+          )}
         </p>
       )}
       <div className="space-y-4">
         {ordered.map(([documentId, notes]) => (
           <div key={documentId || 'none'}>
             <p className="mb-1.5 text-xs font-semibold text-slate-600">
-              {documentId ? shortName.get(documentId) ?? '' : 'On the project or a cluster'}
+              {documentId ? shortName.get(documentId) ?? '' : t('On the project or a cluster', 'Sur le projet ou un cluster')}
             </p>
             <div className="space-y-1.5">
               {notes.map((note) => (
@@ -420,35 +450,44 @@ function SynthesisPanel({ question }: { question: CanevasQuestion }): JSX.Elemen
   const setCategorySynthesis = useProjectStore((s) => s.setCategorySynthesis)
   const [draft, setDraft] = useState(question.cluster.synthesis ?? '')
   const former = question.cluster.formerNames ?? []
+  const t = useT()
+  const language = useLanguage()
   function save(): void {
     if (draft.trim() !== (question.cluster.synthesis ?? '').trim()) setCategorySynthesis(question.cluster.id, draft.trim())
   }
   return (
     <div className="flex w-80 flex-shrink-0 flex-col overflow-y-auto border-l border-slate-200 bg-white p-3">
-      <p className="text-xs font-semibold text-slate-700">Synthetic answer</p>
+      <p className="text-xs font-semibold text-slate-700">{t('Synthetic answer', 'Réponse synthétique')}</p>
       <p className="mb-1.5 text-[11px] text-slate-400">
-        What the answers, taken together, say to this question. It opens the question&apos;s section in Export → Results
-        draft → By question.
+        {t(
+          "What the answers, taken together, say to this question. It opens the question's section in Export → Results draft → By question.",
+          'Ce que les réponses, prises ensemble, disent de cette question. Elle ouvre la section de la question dans Export → Brouillon de résultats → Par question.'
+        )}
       </p>
       <textarea
         className="min-h-[12rem] w-full flex-shrink-0 rounded border border-slate-300 px-2 py-1.5 text-sm leading-relaxed"
-        placeholder="In your own words, the answer this question gets from the corpus…"
+        placeholder={t(
+          'In your own words, the answer this question gets from the corpus…',
+          'Avec vos propres mots, la réponse que cette question reçoit du corpus…'
+        )}
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
         onBlur={save}
       />
-      <p className="mt-4 text-xs font-semibold text-slate-700">How the question changed</p>
+      <p className="mt-4 text-xs font-semibold text-slate-700">{t('How the question changed', 'Évolution de la question')}</p>
       {former.length === 0 ? (
         <p className="text-[11px] text-slate-400">
-          Worded this way since {new Date(question.cluster.createdAt).toLocaleDateString()}. Use Reformulate to change it:
-          the earlier wordings are kept here, for your method section.
+          {t(
+            `Worded this way since ${new Date(question.cluster.createdAt).toLocaleDateString(dateLocale(language))}. Use Reformulate to change it: the earlier wordings are kept here, for your method section.`,
+            `Formulée ainsi depuis le ${new Date(question.cluster.createdAt).toLocaleDateString(dateLocale(language))}. Utilisez Reformuler pour la changer : les formulations antérieures sont conservées ici, pour votre partie méthode.`
+          )}
         </p>
       ) : (
         <ol className="mt-1 space-y-1.5 text-xs">
           {former.map((f, i) => (
             <li key={i} className="text-slate-500">
               <span className="line-through decoration-slate-300">{f.name}</span>
-              <span className="block text-[10px] text-slate-400">until {new Date(f.until).toLocaleDateString()}</span>
+              <span className="block text-[10px] text-slate-400">{t('until', "jusqu'au")} {new Date(f.until).toLocaleDateString(dateLocale(language))}</span>
             </li>
           ))}
           <li className="font-medium text-slate-800">{question.cluster.name}</li>

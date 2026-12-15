@@ -10,6 +10,10 @@ import ExportView from './ExportView'
 import NoteInfoModal from './NoteInfoModal'
 import RightSidebar from './RightSidebar'
 import VersionHistoryModal from './VersionHistoryModal'
+import LanguageSwitch from './LanguageSwitch'
+import { METHODS, projectMethod, type Method } from '@shared/methods'
+import { methodHint, methodLabel, methodShortLabel } from '../lib/methods'
+import { useT } from '../lib/i18n'
 
 function ProjectShell(): JSX.Element | null {
   const data = useProjectStore((s) => s.data)
@@ -28,6 +32,8 @@ function ProjectShell(): JSX.Element | null {
   const mainView = useWorkspaceUiStore((s) => s.mainView)
   const setMainView = useWorkspaceUiStore((s) => s.setMainView)
   const setVersionHistoryOpen = useWorkspaceUiStore((s) => s.setVersionHistoryOpen)
+  const setMethod = useProjectStore((s) => s.setMethod)
+  const t = useT()
 
   const [isEditingName, setIsEditingName] = useState(false)
   const [nameDraft, setNameDraft] = useState('')
@@ -94,7 +100,7 @@ function ProjectShell(): JSX.Element | null {
                 setNameDraft(data.name)
                 setIsEditingName(true)
               }}
-              title="Double-click to rename"
+              title={t('Double-click to rename', 'Double-cliquer pour renommer')}
             >
               {data.name}
             </h1>
@@ -103,12 +109,28 @@ function ProjectShell(): JSX.Element | null {
             {/* The file's name, not its whole path (on hover): a long path
                 is what crowded the header. */}
             <span className="truncate" title={filePath ?? undefined}>
-              {filePath ? filePath.split(/[\\/]/).pop() : 'Not saved yet'}
+              {filePath ? filePath.split(/[\\/]/).pop() : t('Not saved yet', 'Pas encore enregistré')}
             </span>
+            {/* The method: which tools show. Changing it hides and shows, never deletes. */}
+            <select
+              className="flex-shrink-0 rounded border border-slate-200 bg-transparent px-1 py-0 text-xs text-slate-500"
+              title={`${methodLabel(projectMethod(data), t)} — ${methodHint(projectMethod(data), t)} ${t(
+                '(changing it only changes which tools show)',
+                '(la changer ne change que les outils affichés)'
+              )}`}
+              value={projectMethod(data)}
+              onChange={(e) => setMethod(e.target.value as Method)}
+            >
+              {METHODS.map((m) => (
+                <option key={m} value={m}>
+                  {t('Method', 'Méthode')} : {methodShortLabel(m, t)}
+                </option>
+              ))}
+            </select>
             {isSaving ? (
-              <span className="flex-shrink-0 text-slate-500">• saving…</span>
+              <span className="flex-shrink-0 text-slate-500">• {t('saving…', 'enregistrement…')}</span>
             ) : (
-              isDirty && <span className="flex-shrink-0 text-amber-600">• unsaved changes</span>
+              isDirty && <span className="flex-shrink-0 text-amber-600">• {t('unsaved changes', 'modifications non enregistrées')}</span>
             )}
           </p>
         </div>
@@ -118,70 +140,71 @@ function ProjectShell(): JSX.Element | null {
               className={`px-3 py-1 ${mainView === 'workspace' ? 'bg-slate-900 text-white' : 'hover:bg-slate-100'}`}
               onClick={() => setMainView('workspace')}
             >
-              Workspace
+              {t('Workspace', 'Espace de travail')}
             </button>
             <button
               className={`px-3 py-1 ${mainView === 'analysis' ? 'bg-slate-900 text-white' : 'hover:bg-slate-100'}`}
               onClick={() => setMainView('analysis')}
             >
-              Analysis
+              {t('Analysis', 'Analyse')}
             </button>
             <button
               className={`px-3 py-1 ${mainView === 'board' ? 'bg-slate-900 text-white' : 'hover:bg-slate-100'}`}
               onClick={() => setMainView('board')}
             >
-              Board
+              {t('Board', 'Tableau')}
             </button>
             <button
               className={`px-3 py-1 ${mainView === 'export' ? 'bg-slate-900 text-white' : 'hover:bg-slate-100'}`}
               onClick={() => setMainView('export')}
             >
-              Export
+              {t('Export', 'Export')}
             </button>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               className="rounded border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-100 disabled:opacity-40"
               onClick={undo}
               disabled={!canUndo}
-              title="Undo (Ctrl/Cmd+Z)"
+              title={t('Undo (Ctrl/Cmd+Z)', 'Annuler (Ctrl/Cmd+Z)')}
             >
-              ↶ Undo
+              ↶ {t('Undo', 'Annuler')}
             </button>
             <button
               className="rounded border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-100 disabled:opacity-40"
               onClick={redo}
               disabled={!canRedo}
-              title="Redo (Ctrl/Cmd+Shift+Z)"
+              title={t('Redo (Ctrl/Cmd+Shift+Z)', 'Rétablir (Ctrl/Cmd+Maj+Z)')}
             >
-              ↷ Redo
+              ↷ {t('Redo', 'Rétablir')}
             </button>
             <button
               className="rounded border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-100 disabled:opacity-40"
               onClick={() => void save()}
               disabled={!isDirty || isSaving}
             >
-              Save
+              {t('Save', 'Enregistrer')}
             </button>
             <button
               className="rounded border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-100"
               onClick={() => void saveAs()}
             >
-              Save As…
+              {t('Save As…', 'Enregistrer sous…')}
             </button>
             <button
               className="rounded border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-100"
               onClick={() => setVersionHistoryOpen(true)}
-              title="Restore an earlier automatic backup"
+              title={t('Restore an earlier automatic backup', 'Restaurer une sauvegarde automatique antérieure')}
             >
-              History
+              {t('History', 'Historique')}
             </button>
             <button
               className="rounded border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-100"
               onClick={closeProject}
             >
-              Close
+              {t('Close', 'Fermer')}
             </button>
+            <LanguageSwitch />
           </div>
         </div>
       </header>

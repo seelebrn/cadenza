@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useT } from '../lib/i18n'
 
 const REPO = 'https://github.com/seelebrn/cadenza'
 
@@ -9,6 +10,7 @@ const REPO = 'https://github.com/seelebrn/cadenza'
  * Export tab — the only feedback path there is, since the app never
  * talks to a server on its own. */
 function FeedbackLink(): JSX.Element {
+  const t = useT()
   const [environment, setEnvironment] = useState('')
   useEffect(() => {
     let cancelled = false
@@ -25,20 +27,26 @@ function FeedbackLink(): JSX.Element {
 
   const issueUrl = (template: string, body: string): string =>
     `${REPO}/issues/new?template=${template}&body=${encodeURIComponent(body)}`
-  const bugBody = `**What happened**\n\n\n**What you expected**\n\n\n**Steps to reproduce**\n1. \n2. \n\n---\n${environment}`
-  const ideaBody = `**What would help, and in which part of your analysis**\n\n\n---\n${environment}`
+  const bugBody = t(
+    `**What happened**\n\n\n**What you expected**\n\n\n**Steps to reproduce**\n1. \n2. \n\n---\n${environment}`,
+    `**Ce qui s'est passé**\n\n\n**Ce que vous attendiez**\n\n\n**Étapes pour reproduire**\n1. \n2. \n\n---\n${environment}`
+  )
+  const ideaBody = t(
+    `**What would help, and in which part of your analysis**\n\n\n---\n${environment}`,
+    `**Ce qui vous aiderait, et à quelle étape de votre analyse**\n\n\n---\n${environment}`
+  )
 
   return (
     <p className="text-xs text-slate-400">
-      Found a problem or missing something?{' '}
+      {t('Found a problem or missing something?', 'Un problème, ou quelque chose vous manque ?')}{' '}
       <a className="text-slate-500 underline hover:text-slate-800" href={issueUrl('bug_report.md', bugBody)} target="_blank" rel="noreferrer">
-        Report a bug
+        {t('Report a bug', 'Signaler un problème')}
       </a>
       {' · '}
       <a className="text-slate-500 underline hover:text-slate-800" href={issueUrl('feature_request.md', ideaBody)} target="_blank" rel="noreferrer">
-        Suggest something
+        {t('Suggest something', 'Suggérer une idée')}
       </a>
-      {' — opens GitHub in your browser.'}
+      {t(' — opens GitHub in your browser.', ' — ouvre GitHub dans votre navigateur.')}
     </p>
   )
 }

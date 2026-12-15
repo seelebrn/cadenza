@@ -9,6 +9,7 @@ import { describeNoteAttachment } from '@shared/notesOps'
 import { getAttributeNames, getAttributeValues } from '@shared/documentOps'
 import { buildPassageSheet, buildQuerySheet } from '@shared/spreadsheet'
 import type { CodeNode } from '@shared/types'
+import { dateLocale, plural, useLanguage, useT } from '../lib/i18n'
 
 /** Passages rendered at once; more on demand, so a project with thousands
  * of codings doesn't stall the view. */
@@ -29,10 +30,11 @@ function FilterRow({ label, children }: { label: string; children: ReactNode }):
 }
 
 function Chip({ children, onRemove }: { children: ReactNode; onRemove: () => void }): JSX.Element {
+  const t = useT()
   return (
     <span className="flex items-center gap-1 rounded-full bg-slate-100 py-0.5 pl-2 pr-1 text-xs text-slate-700">
       {children}
-      <button className="text-slate-400 hover:text-slate-700" title="Remove" onClick={onRemove}>
+      <button className="text-slate-400 hover:text-slate-700" title={t('Remove', 'Retirer')} onClick={onRemove}>
         ×
       </button>
     </span>
@@ -40,10 +42,11 @@ function Chip({ children, onRemove }: { children: ReactNode; onRemove: () => voi
 }
 
 function CodeChip({ code, onRemove }: { code: CodeNode | undefined; onRemove: () => void }): JSX.Element {
+  const t = useT()
   return (
     <Chip onRemove={onRemove}>
       <span className="inline-block h-2 w-2 flex-shrink-0 rounded-full" style={{ backgroundColor: code?.color ?? '#999' }} />
-      {code?.name ?? '(deleted code)'}
+      {code?.name ?? t('(deleted code)', '(code supprimé)')}
     </Chip>
   )
 }
@@ -60,6 +63,7 @@ function CodeAdder({
   placeholder: string
   onAdd: (codeId: string) => void
 }): JSX.Element {
+  const t = useT()
   return (
     <select
       className="rounded border border-slate-300 px-1.5 py-0.5 text-xs text-slate-500"
@@ -72,7 +76,7 @@ function CodeAdder({
         .map(({ code, depth }) => (
           <option key={code.id} value={code.id}>
             {'—'.repeat(depth)} {code.name}
-            {code.kind === 'item' ? ' (item)' : ''}
+            {code.kind === 'item' ? t(' (item)', ' (item)') : ''}
           </option>
         ))}
     </select>
@@ -82,6 +86,8 @@ function CodeAdder({
 function RetrievalView(): JSX.Element | null {
   const data = useProjectStore((s) => s.data)
   const goToPassage = useWorkspaceUiStore((s) => s.goToPassage)
+  const t = useT()
+  const language = useLanguage()
 
   const mode = useWorkspaceUiStore((s) => s.retrievalMode)
   const setMode = useWorkspaceUiStore((s) => s.setRetrievalMode)
@@ -177,13 +183,20 @@ function RetrievalView(): JSX.Element | null {
     setIsExporting(true)
     try {
       const sheets = [
-        buildPassageSheet(data, codeResults),
-        buildQuerySheet(data, query, codeResults.length, new Date().toLocaleString())
+        buildPassageSheet(data, codeResults, language),
+        buildQuerySheet(data, query, codeResults.length, new Date().toLocaleString(dateLocale(language)), language)
       ]
       const path = await window.api.export.spreadsheet(sheets, `${data.name} — passages`)
-      setExportStatus(path ? `Exported ${codeResults.length} passage${codeResults.length === 1 ? '' : 's'} to ${path}` : null)
+      setExportStatus(
+        path
+          ? t(
+              `Exported ${plural('en', codeResults.length, 'passage', 'passages')} to ${path}`,
+              `${plural('fr', codeResults.length, 'passage exporté', 'passages exportés')} vers ${path}`
+            )
+          : null
+      )
     } catch (e) {
-      setExportStatus(`Could not export: ${(e as Error).message}`)
+      setExportStatus(t(`Could not export: ${(e as Error).message}`, `Export impossible : ${(e as Error).message}`))
     } finally {
       setIsExporting(false)
     }
@@ -198,25 +211,25 @@ function RetrievalView(): JSX.Element | null {
           className={mode === 'codes' ? 'font-semibold text-slate-900' : 'text-slate-400 hover:text-slate-600'}
           onClick={() => setMode('codes')}
         >
-          By code / item
+          {t('By code / item', 'Par code / item')}
         </button>
         <button
           className={mode === 'notes' ? 'font-semibold text-slate-900' : 'text-slate-400 hover:text-slate-600'}
           onClick={() => setMode('notes')}
         >
-          By note
+          {t('By note', 'Par note')}
         </button>
       </div>
 
       {mode === 'codes' ? (
         <>
           <div className="space-y-2 border-b border-slate-200 px-4 py-2 text-sm">
-            <FilterRow label="Codes">
+            <FilterRow label={t('Codes', 'Codes')}>
               {query.codeIds.map((id, i) => (
                 <span key={id} className="flex items-center gap-1.5">
                   {i > 0 && (
                     <span className="text-[11px] font-semibold uppercase text-slate-400">
-                      {query.match === 'all' ? 'and' : 'or'}
+                      {query.match === 'all' ? t('and', 'et') : t('or', 'ou')}
                     </span>
                   )}
                   <CodeChip code={codeById.get(id)} onRemove={() => update({ codeIds: query.codeIds.filter((c) => c !== id) })} />
@@ -225,7 +238,7 @@ function RetrievalView(): JSX.Element | null {
               <CodeAdder
                 flatCodes={flatCodes}
                 taken={query.codeIds}
-                placeholder={query.codeIds.length ? '+ code' : 'Every coded passage — pick a code…'}
+                placeholder={query.codeIds.length ? t('+ code', '+ code') : t('Every coded passage — pick a code…', 'Tous les passages codés — choisissez un code…')}
                 onAdd={(id) => update({ codeIds: [...query.codeIds, id] })}
               />
               {query.codeIds.length >= 2 && (
@@ -236,18 +249,21 @@ function RetrievalView(): JSX.Element | null {
                       className={`px-2 py-0.5 ${query.match === m ? 'bg-slate-700 text-white' : 'text-slate-500 hover:bg-slate-100'}`}
                       title={
                         m === 'any'
-                          ? 'Passages carrying at least one of these codes'
-                          : 'Passages where all these codes meet: on the passage itself or on an overlapping one'
+                          ? t('Passages carrying at least one of these codes', 'Passages portant au moins un de ces codes')
+                          : t(
+                              'Passages where all these codes meet: on the passage itself or on an overlapping one',
+                              'Passages où tous ces codes se rencontrent : sur le passage lui-même ou sur un passage qui le chevauche'
+                            )
                       }
                       onClick={() => update({ match: m })}
                     >
-                      {m === 'any' ? 'Any (OR)' : 'All (AND)'}
+                      {m === 'any' ? t('Any (OR)', 'Au moins un (OU)') : t('All (AND)', 'Tous (ET)')}
                     </button>
                   ))}
                 </span>
               )}
             </FilterRow>
-            <FilterRow label="Except">
+            <FilterRow label={t('Except', 'Sauf')}>
               {query.excludeCodeIds.map((id) => (
                 <CodeChip
                   key={id}
@@ -258,14 +274,18 @@ function RetrievalView(): JSX.Element | null {
               <CodeAdder
                 flatCodes={flatCodes}
                 taken={query.excludeCodeIds}
-                placeholder={query.excludeCodeIds.length ? '+ code' : 'Leave out passages where a code meets…'}
+                placeholder={
+                  query.excludeCodeIds.length
+                    ? t('+ code', '+ code')
+                    : t('Leave out passages where a code meets…', 'Écarter les passages où figure un code…')
+                }
                 onAdd={(id) => update({ excludeCodeIds: [...query.excludeCodeIds, id] })}
               />
             </FilterRow>
-            <FilterRow label="Documents">
+            <FilterRow label={t('Documents', 'Documents')}>
               {query.documentIds.map((id) => (
                 <Chip key={id} onRemove={() => update({ documentIds: query.documentIds.filter((d) => d !== id) })}>
-                  {data.documents.find((d) => d.id === id)?.title ?? '(deleted document)'}
+                  {data.documents.find((d) => d.id === id)?.title ?? t('(deleted document)', '(document supprimé)')}
                 </Chip>
               ))}
               <select
@@ -273,7 +293,7 @@ function RetrievalView(): JSX.Element | null {
                 value=""
                 onChange={(e) => e.target.value && update({ documentIds: [...query.documentIds, e.target.value] })}
               >
-                <option value="">{query.documentIds.length ? '+ document' : 'All documents — pick some…'}</option>
+                <option value="">{query.documentIds.length ? t('+ document', '+ document') : t('All documents — pick some…', 'Tous les documents — choisissez-en…')}</option>
                 {data.documents
                   .filter((d) => !query.documentIds.includes(d.id))
                   .map((d) => (
@@ -284,10 +304,10 @@ function RetrievalView(): JSX.Element | null {
               </select>
             </FilterRow>
             {attributeNames.length > 0 && (
-              <FilterRow label="Cases">
+              <FilterRow label={t('Cases', 'Cas')}>
                 {Object.keys(query.attributes).map((name) => (
                   <span key={name} className="flex flex-wrap items-center gap-1 rounded border border-slate-200 px-1.5 py-0.5 text-xs">
-                    <span className="font-medium text-slate-600">{name}:</span>
+                    <span className="font-medium text-slate-600">{name}{t(':', ' :')}</span>
                     {getAttributeValues(data, name).map((value) => {
                       const on = query.attributes[name].includes(value)
                       return (
@@ -309,7 +329,7 @@ function RetrievalView(): JSX.Element | null {
                     })}
                     <button
                       className="ml-0.5 text-slate-400 hover:text-slate-700"
-                      title="Remove this filter"
+                      title={t('Remove this filter', 'Retirer ce filtre')}
                       onClick={() => update({ attributes: Object.fromEntries(Object.entries(query.attributes).filter(([n]) => n !== name)) })}
                     >
                       ×
@@ -323,7 +343,9 @@ function RetrievalView(): JSX.Element | null {
                     onChange={(e) => e.target.value && update({ attributes: { ...query.attributes, [e.target.value]: [] } })}
                   >
                     <option value="">
-                      {Object.keys(query.attributes).length ? '+ attribute' : 'All cases — filter by an attribute…'}
+                      {Object.keys(query.attributes).length
+                        ? t('+ attribute', '+ attribut')
+                        : t('All cases — filter by an attribute…', 'Tous les cas — filtrer par attribut…')}
                     </option>
                     {attributeNames
                       .filter((name) => !(name in query.attributes))
@@ -343,25 +365,29 @@ function RetrievalView(): JSX.Element | null {
                   checked={query.includeDescendants}
                   onChange={(e) => update({ includeDescendants: e.target.checked })}
                 />
-                Include sub-codes
+                {t('Include sub-codes', 'Inclure les sous-codes')}
               </label>
               <span className="text-xs text-slate-400">
-                {codeResults.length} passage{codeResults.length === 1 ? '' : 's'}
-                {codeResults.length > 0 && ` in ${resultDocumentCount} document${resultDocumentCount === 1 ? '' : 's'}`}
+                {plural(language, codeResults.length, 'passage', 'passages')}
+                {codeResults.length > 0 &&
+                  ` ${t('in', 'dans')} ${plural(language, resultDocumentCount, 'document', 'documents')}`}
               </span>
               <span className="flex-1" />
               {!isEmptyQuery && (
                 <button className="text-xs text-slate-500 hover:underline" onClick={() => setQuery(EMPTY_PASSAGE_QUERY)}>
-                  Clear filters
+                  {t('Clear filters', 'Effacer les filtres')}
                 </button>
               )}
               <button
                 className="rounded border border-slate-300 px-2 py-1 text-xs hover:bg-slate-100 disabled:opacity-40"
                 disabled={codeResults.length === 0 || isExporting}
-                title="One row per passage listed here, with its document, case attributes, codes, clusters and notes"
+                title={t(
+                  'One row per passage listed here, with its document, case attributes, codes, clusters and notes',
+                  'Une ligne par passage listé ici, avec son document, ses attributs de cas, ses codes, clusters et notes'
+                )}
                 onClick={() => void exportToExcel()}
               >
-                {isExporting ? 'Exporting…' : 'Export to Excel (.xlsx)'}
+                {isExporting ? t('Exporting…', 'Export en cours…') : t('Export to Excel (.xlsx)', 'Exporter vers Excel (.xlsx)')}
               </button>
             </div>
             {exportStatus && <p className="text-xs text-slate-500">{exportStatus}</p>}
@@ -375,7 +401,9 @@ function RetrievalView(): JSX.Element | null {
           >
             {codeResults.length === 0 && (
               <p className="text-sm text-slate-400">
-                {data.codings.length === 0 ? 'Nothing is coded yet.' : 'No passage matches these filters.'}
+                {data.codings.length === 0
+                  ? t('Nothing is coded yet.', 'Rien n’est encore codé.')
+                  : t('No passage matches these filters.', 'Aucun passage ne correspond à ces filtres.')}
               </p>
             )}
             <ul className="space-y-2">
@@ -406,7 +434,7 @@ function RetrievalView(): JSX.Element | null {
                       className="flex-shrink-0 text-slate-500 hover:underline"
                       onClick={() => goToSegment(r.documentId, r.segment.start, r.segment.end, r.segment.text, 'codes')}
                     >
-                      Go to passage →
+                      {t('Go to passage →', 'Aller au passage →')}
                     </button>
                   </div>
                   <p className="italic text-slate-700">&ldquo;{r.segment.text}&rdquo;</p>
@@ -415,7 +443,10 @@ function RetrievalView(): JSX.Element | null {
             </ul>
             {codeResults.length > visibleCount && (
               <button className="mt-3 text-sm text-slate-500 hover:underline" onClick={() => setVisibleCount((n) => n + PAGE_SIZE)}>
-                Show {Math.min(PAGE_SIZE, codeResults.length - visibleCount)} more ({codeResults.length - visibleCount} not shown)
+                {t(
+                  `Show ${Math.min(PAGE_SIZE, codeResults.length - visibleCount)} more (${codeResults.length - visibleCount} not shown)`,
+                  `Afficher ${Math.min(PAGE_SIZE, codeResults.length - visibleCount)} de plus (${codeResults.length - visibleCount} non affichés)`
+                )}
               </button>
             )}
           </div>
@@ -428,8 +459,8 @@ function RetrievalView(): JSX.Element | null {
               value={noteCategoryFilter}
               onChange={(e) => setNoteCategoryFilter(e.target.value)}
             >
-              <option value="all">All categories</option>
-              <option value="uncategorized">Uncategorized</option>
+              <option value="all">{t('All categories', 'Toutes les catégories')}</option>
+              <option value="uncategorized">{t('Uncategorized', 'Sans type')}</option>
               {data.noteCategories.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -438,7 +469,7 @@ function RetrievalView(): JSX.Element | null {
             </select>
             <input
               className="rounded border border-slate-300 px-2 py-1 text-xs"
-              placeholder="Filter by tag…"
+              placeholder={t('Filter by tag…', 'Filtrer par étiquette…')}
               value={tagFilter}
               onChange={(e) => setTagFilter(e.target.value)}
             />
@@ -448,17 +479,17 @@ function RetrievalView(): JSX.Element | null {
                 checked={hasQuestionOnly}
                 onChange={(e) => setHasQuestionOnly(e.target.checked)}
               />
-              Has an analytic question
+              {t('Has an analytic question', 'Avec une question analytique')}
             </label>
             <span className="text-xs text-slate-400">
-              {noteResults.length} result{noteResults.length === 1 ? '' : 's'}
+              {plural(language, noteResults.length, t('result', 'résultat'), t('results', 'résultats'))}
             </span>
           </div>
           <div className="flex-1 overflow-auto p-4">
-            {noteResults.length === 0 && <p className="text-sm text-slate-400">No notes match these filters.</p>}
+            {noteResults.length === 0 && <p className="text-sm text-slate-400">{t('No notes match these filters.', 'Aucune note ne correspond à ces filtres.')}</p>}
             <ul className="space-y-2">
               {noteResults.map((note) => {
-                const description = describeNoteAttachment(data, note)
+                const description = describeNoteAttachment(data, note, language)
                 const category = data.noteCategories.find((c) => c.id === note.noteCategoryId)
                 const attachedTo = note.attachedTo
                 return (
@@ -485,14 +516,14 @@ function RetrievalView(): JSX.Element | null {
                             }
                           }}
                         >
-                          Go to passage →
+                          {t('Go to passage →', 'Aller au passage →')}
                         </button>
                       )}
                     </div>
                     {description.quote && (
                       <p className="mb-1 italic text-slate-500">&ldquo;{description.quote}&rdquo;</p>
                     )}
-                    {note.question && <p className="mb-1 font-medium text-slate-700">Q: {note.question}</p>}
+                    {note.question && <p className="mb-1 font-medium text-slate-700">{t('Q:', 'Q :')} {note.question}</p>}
                     <p className="whitespace-pre-wrap text-slate-700">{note.answer}</p>
                   </li>
                 )

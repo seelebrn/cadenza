@@ -4,6 +4,7 @@ import { useWorkspaceUiStore } from '../store/workspaceUiStore'
 import { describeNoteAttachment } from '@shared/notesOps'
 import { CODE_USAGE_CONTEXT_WORDS } from '@shared/retrieval'
 import { getSurroundingWords, joinParagraphs } from '@shared/text'
+import { useLanguage, useT } from '../lib/i18n'
 
 /** The note-info window — the same idea as CodeInfoModal, for notes:
  * double-click a note card in the Workspace notes tree, or *right*-click
@@ -18,13 +19,15 @@ import { getSurroundingWords, joinParagraphs } from '@shared/text'
  * CodeInfoModal's usage-list: no count, just the one quote when there is
  * one. */
 function NoteInfoModal(): JSX.Element | null {
+  const t = useT()
+  const language = useLanguage()
   const inspectedNoteId = useWorkspaceUiStore((s) => s.inspectedNoteId)
   const setInspectedNoteId = useWorkspaceUiStore((s) => s.setInspectedNoteId)
   const data = useProjectStore((s) => s.data)
   const [showContext, setShowContext] = useState(false)
 
   const note = useMemo(() => data?.notes.find((n) => n.id === inspectedNoteId) ?? null, [data, inspectedNoteId])
-  const description = useMemo(() => (data && note ? describeNoteAttachment(data, note) : null), [data, note])
+  const description = useMemo(() => (data && note ? describeNoteAttachment(data, note, language) : null), [data, note, language])
   const noteCategory = useMemo(
     () => (data && note ? data.noteCategories.find((c) => c.id === note.noteCategoryId) ?? null : null),
     [data, note]
@@ -73,7 +76,9 @@ function NoteInfoModal(): JSX.Element | null {
             <span className="h-3 w-3 flex-shrink-0 rounded-full" style={{ backgroundColor: noteCategory.color }} />
           )}
           <h2 className="flex-1 truncate text-sm font-semibold text-slate-800">
-            {note ? note.question || description?.label || 'Note' : '(note no longer exists)'}
+            {note
+              ? note.question || description?.label || t('Note', 'Note')
+              : t('(note no longer exists)', "(cette note n'existe plus)")}
           </h2>
           {noteCategory && (
             <span className="flex-shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-500">
@@ -83,7 +88,7 @@ function NoteInfoModal(): JSX.Element | null {
           <button
             className="flex-shrink-0 rounded px-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
             onClick={close}
-            title="Close"
+            title={t('Close', 'Fermer')}
           >
             ×
           </button>
@@ -92,7 +97,7 @@ function NoteInfoModal(): JSX.Element | null {
         {note && (
           <div className="flex-1 overflow-auto p-4 text-sm">
             {description && <p className="mb-2 text-[11px] font-medium text-slate-400">{description.label}</p>}
-            {note.question && <p className="mb-1 font-medium text-slate-700">Q: {note.question}</p>}
+            {note.question && <p className="mb-1 font-medium text-slate-700">{t('Q:', 'Q :')} {note.question}</p>}
             <p className="whitespace-pre-wrap text-slate-700">{note.answer}</p>
 
             {note.tags.length > 0 && (
@@ -105,9 +110,34 @@ function NoteInfoModal(): JSX.Element | null {
               </div>
             )}
 
+            {note.derivedFrom && note.derivedFrom.length > 0 && data && (
+              <div className="mt-3">
+                <p className="mb-1 text-[11px] font-medium text-slate-400">{t('Drawn from', 'Tiré de')}</p>
+                <ul className="space-y-1">
+                  {note.derivedFrom.map((id) => {
+                    const source = data.notes.find((n) => n.id === id)
+                    if (!source) return null
+                    const type = data.noteCategories.find((c) => c.id === source.noteCategoryId)
+                    return (
+                      <li key={id}>
+                        <button
+                          className="block w-full rounded border-l-2 bg-slate-50 px-2 py-1 text-left text-xs text-slate-600 hover:bg-slate-100"
+                          style={{ borderColor: type?.color ?? '#64748b' }}
+                          onClick={() => setInspectedNoteId(id)}
+                        >
+                          {type && <span className="mr-1 font-semibold" style={{ color: type.color }}>{type.name}</span>}
+                          {source.answer}
+                        </button>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </div>
+            )}
+
             {filedUnder.length > 0 && (
               <div className="mt-3">
-                <p className="mb-1 text-[11px] font-medium text-slate-400">Filed under</p>
+                <p className="mb-1 text-[11px] font-medium text-slate-400">{t('Filed under', 'Classé dans')}</p>
                 <div className="flex flex-wrap gap-1">
                   {filedUnder.map((c) => (
                     <span
@@ -115,7 +145,7 @@ function NoteInfoModal(): JSX.Element | null {
                       className="rounded px-1.5 py-0.5 text-[10px] font-medium text-white"
                       style={{ backgroundColor: c.color }}
                     >
-                      {c.kind === 'question' ? `“${c.name}”` : c.name}
+                      {c.kind === 'question' ? (language === 'fr' ? `«\u00a0${c.name}\u00a0»` : `“${c.name}”`) : c.name}
                     </span>
                   ))}
                 </div>
@@ -126,11 +156,16 @@ function NoteInfoModal(): JSX.Element | null {
               <div className="mt-3 border-t border-slate-200 pt-3">
                 <label className="mb-1.5 flex items-center gap-1.5 text-xs text-slate-500">
                   <input type="checkbox" checked={showContext} onChange={(e) => setShowContext(e.target.checked)} />
-                  Show {CODE_USAGE_CONTEXT_WORDS} words of context
+                  {t(
+                    `Show ${CODE_USAGE_CONTEXT_WORDS} words of context`,
+                    `Afficher ${CODE_USAGE_CONTEXT_WORDS} mots de contexte`
+                  )}
                 </label>
                 <p className="leading-relaxed text-slate-700">
                   {showContext && context?.before && <span className="text-slate-400">…{context.before} </span>}
-                  <span className="bg-amber-100 italic">&ldquo;{description.quote}&rdquo;</span>
+                  <span className="bg-amber-100 italic">
+                    {language === 'fr' ? `«\u00a0${description.quote}\u00a0»` : <>&ldquo;{description.quote}&rdquo;</>}
+                  </span>
                   {showContext && context?.after && <span className="text-slate-400"> {context.after}…</span>}
                 </p>
               </div>
@@ -139,7 +174,12 @@ function NoteInfoModal(): JSX.Element | null {
         )}
 
         {!note && (
-          <p className="p-4 text-sm text-slate-400">This note was deleted while its info window was open.</p>
+          <p className="p-4 text-sm text-slate-400">
+            {t(
+              'This note was deleted while its info window was open.',
+              'Cette note a été supprimée pendant que sa fenêtre était ouverte.'
+            )}
+          </p>
         )}
       </div>
     </div>

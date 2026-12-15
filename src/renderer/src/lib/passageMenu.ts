@@ -1,7 +1,7 @@
 // Pure helpers behind the reader's passage menu (PassageMenu.tsx): the
 // word filter of its code list, and the quote it copies.
 import type { CodeNode, ProjectData, Segment } from '@shared/types'
-import { getParagraphStartOffsets } from '@shared/text'
+import { locateInProject } from '@shared/citation'
 import { shortCaseNames } from './reportBuilders'
 
 export interface PickableCode {
@@ -56,13 +56,16 @@ export function hasExactName(codes: CodeNode[], query: string): boolean {
 
 /** The passage as one would paste it into a text: "« quote » (Camille, §3)"
  * in French, "“quote” (Camille, §3)" otherwise — the interviewee's short
- * name, as in the results draft, and the paragraph to find it again. */
-export function quoteForClipboard(data: ProjectData, segment: Pick<Segment, 'documentId' | 'start' | 'text'>, french: boolean): string {
+ * name, as in the results draft, and where to find it again: the paragraph,
+ * or the lines when the project numbers lines ("l. 12–14"). */
+export function quoteForClipboard(
+  data: ProjectData,
+  segment: Pick<Segment, 'documentId' | 'start' | 'end' | 'text'>,
+  french: boolean
+): string {
   const doc = data.documents.find((d) => d.id === segment.documentId)
   const name = doc ? shortCaseNames(data.documents).get(doc.id) ?? doc.title : ''
-  let paragraph = 0
-  if (doc) getParagraphStartOffsets(doc.paragraphs).forEach((offset, i) => offset <= segment.start && (paragraph = i))
   const text = segment.text.replace(/\s*\n+\s*/g, ' ').trim()
   const quoted = french ? `« ${text} »` : `“${text}”`
-  return doc ? `${quoted} (${name}, §${paragraph + 1})` : quoted
+  return doc ? `${quoted} (${name}, ${locateInProject(data, doc.id, segment.start, segment.end)})` : quoted
 }

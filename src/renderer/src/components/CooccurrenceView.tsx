@@ -4,6 +4,7 @@ import { useWorkspaceUiStore } from '../store/workspaceUiStore'
 import { flattenCodeTree } from '@shared/codeTree'
 import { getCodeCooccurrenceMatrix, getCooccurringPassages } from '@shared/cooccurrence'
 import { useRowWindow } from '../lib/useRowWindow'
+import { plural, useT } from '../lib/i18n'
 
 /** Columns drawn beyond the visible ones, on each side, so a fast scroll
  * doesn't flash empty space. */
@@ -23,6 +24,7 @@ const COLUMN_WIDTH = 40
 function CooccurrenceView(): JSX.Element | null {
   const data = useProjectStore((s) => s.data)
   const goToPassage = useWorkspaceUiStore((s) => s.goToPassage)
+  const t = useT()
 
   const [includeDescendants, setIncludeDescendants] = useState(true)
   const [hideUnused, setHideUnused] = useState(true)
@@ -82,7 +84,10 @@ function CooccurrenceView(): JSX.Element | null {
   if (flatCodes.length === 0 || data.codings.length === 0) {
     return (
       <div className="flex h-full items-center justify-center p-6 text-center text-sm text-slate-400">
-        Code some passages first — co-occurrence shows which codes land on the same passages.
+        {t(
+          'Code some passages first — co-occurrence shows which codes land on the same passages.',
+          'Codez d’abord des passages — les cooccurrences montrent quels codes tombent sur les mêmes passages.'
+        )}
       </div>
     )
   }
@@ -94,12 +99,14 @@ function CooccurrenceView(): JSX.Element | null {
     <div className="flex h-full flex-col overflow-hidden">
       <div className="flex flex-wrap items-center gap-4 border-b border-slate-200 px-4 py-2 text-sm">
         <span className="text-xs text-slate-400">
-          How often two codes/items are on the same passage (overlapping selections). The diagonal is each
-          code's own passage count. Click a cell to see the shared passages.
+          {t(
+            "How often two codes/items are on the same passage (overlapping selections). The diagonal is each code's own passage count. Click a cell to see the shared passages.",
+            'Combien de fois deux codes/items portent sur le même passage (sélections qui se chevauchent). La diagonale donne le nombre de passages de chaque code. Cliquez sur une cellule pour voir les passages partagés.'
+          )}
         </span>
         <label className="ml-auto flex items-center gap-1 text-xs text-slate-500">
           <input type="checkbox" checked={hideUnused} onChange={(e) => setHideUnused(e.target.checked)} />
-          Hide codes never applied
+          {t('Hide codes never applied', 'Masquer les codes jamais appliqués')}
         </label>
         <label className="flex items-center gap-1 text-xs text-slate-500">
           <input
@@ -107,7 +114,7 @@ function CooccurrenceView(): JSX.Element | null {
             checked={includeDescendants}
             onChange={(e) => setIncludeDescendants(e.target.checked)}
           />
-          Roll up sub-codes
+          {t('Roll up sub-codes', 'Inclure les sous-codes')}
         </label>
       </div>
 
@@ -191,8 +198,14 @@ function CooccurrenceView(): JSX.Element | null {
                             style={isDiagonal ? undefined : { backgroundColor: `rgba(217, 119, 6, ${0.12 + intensity * 0.55})` }}
                             title={
                               isDiagonal
-                                ? `${cell.count} passage${cell.count === 1 ? '' : 's'} coded “${row.name}” in ${cell.documentCount} document${cell.documentCount === 1 ? '' : 's'}`
-                                : `“${row.name}” and “${col.name}” share ${cell.count} passage${cell.count === 1 ? '' : 's'} in ${cell.documentCount} document${cell.documentCount === 1 ? '' : 's'}`
+                                ? t(
+                                    `${cell.count} passage${cell.count === 1 ? '' : 's'} coded “${row.name}” in ${cell.documentCount} document${cell.documentCount === 1 ? '' : 's'}`,
+                                    `${plural('fr', cell.count, 'passage codé', 'passages codés')} « ${row.name} » dans ${plural('fr', cell.documentCount, 'document', 'documents')}`
+                                  )
+                                : t(
+                                    `“${row.name}” and “${col.name}” share ${cell.count} passage${cell.count === 1 ? '' : 's'} in ${cell.documentCount} document${cell.documentCount === 1 ? '' : 's'}`,
+                                    `« ${row.name} » et « ${col.name} » partagent ${plural('fr', cell.count, 'passage', 'passages')} dans ${plural('fr', cell.documentCount, 'document', 'documents')}`
+                                  )
                             }
                             onClick={() => setSelected({ a: row.id, b: col.id })}
                           >
@@ -216,15 +229,18 @@ function CooccurrenceView(): JSX.Element | null {
           <aside className="w-96 flex-shrink-0 overflow-auto border-l border-slate-200 p-4">
             <h3 className="mb-2 text-sm font-semibold text-slate-700">
               {selectedA.id === selectedB.id ? (
-                <>Passages coded “{selectedA.name}”</>
+                <>{t(`Passages coded “${selectedA.name}”`, `Passages codés « ${selectedA.name} »`)}</>
               ) : (
                 <>
-                  Passages coded both “{selectedA.name}” and “{selectedB.name}”
+                  {t(
+                    `Passages coded both “${selectedA.name}” and “${selectedB.name}”`,
+                    `Passages codés à la fois « ${selectedA.name} » et « ${selectedB.name} »`
+                  )}
                 </>
               )}
               <span className="ml-2 font-normal text-slate-400">({passages.length})</span>
               <button className="ml-3 text-xs font-normal text-slate-400 hover:underline" onClick={() => setSelected(null)}>
-                close
+                {t('close', 'fermer')}
               </button>
             </h3>
             <ul className="space-y-2">
@@ -236,13 +252,16 @@ function CooccurrenceView(): JSX.Element | null {
                       className="flex-shrink-0 text-slate-500 hover:underline"
                       onClick={() => goToSpan(p.documentId, p.overlap.start, p.overlap.end, p.overlap.text)}
                     >
-                      Go to passage →
+                      {t('Go to passage →', 'Aller au passage →')}
                     </button>
                   </div>
                   <p className="italic text-slate-700">&ldquo;{p.overlap.text}&rdquo;</p>
                   {selectedA.id !== selectedB.id && (p.segmentA.text !== p.overlap.text || p.segmentB.text !== p.overlap.text) && (
                     <p className="mt-1 text-[11px] text-slate-400">
-                      Shared part of two selections: “{selectedA.name}” on “{p.segmentA.text}”, “{selectedB.name}” on “{p.segmentB.text}”.
+                      {t(
+                        `Shared part of two selections: “${selectedA.name}” on “${p.segmentA.text}”, “${selectedB.name}” on “${p.segmentB.text}”.`,
+                        `Partie commune de deux sélections : « ${selectedA.name} » sur « ${p.segmentA.text} », « ${selectedB.name} » sur « ${p.segmentB.text} ».`
+                      )}
                     </p>
                   )}
                 </li>

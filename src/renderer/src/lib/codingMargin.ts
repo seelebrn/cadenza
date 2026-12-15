@@ -19,7 +19,7 @@ export interface MarginEntry {
   /** For a note, read in full (the margin's "notes in full" mode, where an
    * IPA student reads the descriptive, linguistic and conceptual comments
    * beside the text): its question, its whole text, its type. */
-  note?: { question: string | null; text: string; categoryName: string | null }
+  note?: { question: string | null; text: string; categoryName: string | null; sources?: string[] }
 }
 
 export interface MarginBar {
@@ -60,6 +60,7 @@ export function buildCodingMargin(
   }
 ): ParagraphMargin[] {
   const categoryById = new Map((data.noteCategories ?? []).map((c) => [c.id, c]))
+  const noteById = new Map(data.notes.map((n) => [n.id, n]))
   // Notes on one passage come in the order of their types (descriptive,
   // linguistic, conceptual, as the catalog lists them), untyped last.
   const categoryRank = new Map((data.noteCategories ?? []).map((c, i) => [c.id, i]))
@@ -89,7 +90,20 @@ export function buildCodingMargin(
       label: noteLabel(note),
       color: category?.color ?? NOTE_COLOR,
       segment,
-      note: { question: note.question?.trim() || null, text: note.answer.trim(), categoryName: category?.name ?? null }
+      note: {
+        question: note.question?.trim() || null,
+        text: note.answer.trim(),
+        categoryName: category?.name ?? null,
+        // What a statement was drawn from: its sources' types.
+        ...(note.derivedFrom && note.derivedFrom.length > 0
+          ? {
+              sources: note.derivedFrom
+                .map((id) => noteById.get(id))
+                .filter((n): n is NoteRecord => Boolean(n))
+                .map((n) => (n.noteCategoryId ? categoryById.get(n.noteCategoryId)?.name : undefined) ?? 'Note')
+            }
+          : {})
+      }
     })
   }
   const noteRank = (id: string): number => {

@@ -1,9 +1,18 @@
 import { useState } from 'react'
+import { cachedIpaClusterRoles, type IpaClusterRole } from '../lib/ipaWorkshop'
 import type { DragEvent, ReactNode } from 'react'
 import { useProjectStore } from '../store/projectStore'
 import { DRAG_KIND_MIME, SOURCE_CLUSTER_MIME } from '../lib/clusterTree'
 import type { ClusterTreeNode } from '../lib/clusterTree'
 import RenameDialog from './RenameDialog'
+import { useT } from '../lib/i18n'
+
+const IPA_ROLE_STYLE: Record<IpaClusterRole['role'], string> = {
+  pet: 'bg-violet-100 text-violet-700',
+  subtheme: 'bg-violet-50 text-violet-500',
+  get: 'bg-emerald-100 text-emerald-700',
+  folder: 'bg-slate-100 text-slate-500'
+}
 
 interface ClusterRowShellProps {
   node: ClusterTreeNode
@@ -56,6 +65,31 @@ function ClusterRowShell({
   onRemoveMember,
   children
 }: ClusterRowShellProps): JSX.Element {
+  const t = useT()
+  // In an IPA project, what this cluster is: a participant's personal theme,
+  // one of its sub-themes, a group theme, or a participant's folder.
+  const ipaRole = useProjectStore((s) => (s.data ? cachedIpaClusterRoles(s.data).get(node.id) : undefined))
+  const ipaRoleLabel = !ipaRole
+    ? ''
+    : ipaRole.role === 'pet'
+      ? `${t('PET', 'TEP')} · ${ipaRole.participant}`
+      : ipaRole.role === 'subtheme'
+        ? t('sub-theme', 'sous-thème')
+        : ipaRole.role === 'get'
+          ? `${t('GET', 'TEG')} · ${ipaRole.contributors}/${ipaRole.participants}`
+          : t('folder', 'dossier')
+  const ipaRoleTitle = !ipaRole
+    ? undefined
+    : ipaRole.role === 'pet'
+      ? t(`Personal experiential theme of ${ipaRole.participant}`, `Thème expérientiel personnel de ${ipaRole.participant}`)
+      : ipaRole.role === 'subtheme'
+        ? t(`Sub-theme of a personal theme of ${ipaRole.participant}`, `Sous-thème d'un thème personnel de ${ipaRole.participant}`)
+        : ipaRole.role === 'get'
+          ? t(
+              `Group experiential theme: ${ipaRole.contributors} of ${ipaRole.participants} participants`,
+              `Thème expérientiel de groupe : ${ipaRole.contributors} participants sur ${ipaRole.participants}`
+            )
+          : t(`Folder of ${ipaRole.participant}'s personal themes`, `Dossier des thèmes personnels de ${ipaRole.participant}`)
   const renameCategory = useProjectStore((s) => s.renameCategory)
   const setCategoryColor = useProjectStore((s) => s.setCategoryColor)
   const setCategoryDefinition = useProjectStore((s) => s.setCategoryDefinition)
@@ -138,22 +172,31 @@ function ClusterRowShell({
             className="h-4 w-4 flex-shrink-0 cursor-pointer border-0 bg-transparent p-0"
             value={node.color}
             onChange={(e) => setCategoryColor(node.id, e.target.value)}
-            title="Change color"
+            title={t('Change color', 'Changer la couleur')}
           />
-          <span className="rounded bg-slate-100 px-1 text-[10px] uppercase text-slate-500">
-            {node.kind === 'question' ? '❓' : 'cluster'}
-          </span>
+          {ipaRole ? (
+            <span
+              className={`flex-shrink-0 rounded px-1 text-[10px] font-semibold uppercase ${IPA_ROLE_STYLE[ipaRole.role]}`}
+              title={ipaRoleTitle}
+            >
+              {ipaRoleLabel}
+            </span>
+          ) : (
+            <span className="rounded bg-slate-100 px-1 text-[10px] uppercase text-slate-500">
+              {node.kind === 'question' ? '❓' : 'cluster'}
+            </span>
+          )}
 
           <button
             className="flex-1 truncate text-left font-medium"
             onDoubleClick={() => setIsEditingName(true)}
-            title={`${node.name} (double-click to rename)`}
+            title={`${node.name} ${t('(double-click to rename)', '(double-clic pour renommer)')}`}
           >
             {node.name}
           </button>
           {isEditingName && (
             <RenameDialog
-              title="Rename cluster"
+              title={t('Rename cluster', 'Renommer le cluster')}
               initialName={node.name}
               onSave={(name) => renameCategory(node.id, name)}
               onClose={() => setIsEditingName(false)}
@@ -169,40 +212,45 @@ function ClusterRowShell({
           <div className="hidden flex-shrink-0 gap-1 group-hover:flex">
             <button
               className="rounded border border-slate-300 px-1 text-[10px] hover:bg-slate-100"
-              title="Show this cluster on the main board"
+              title={t('Show this cluster on the main board', 'Afficher ce cluster sur le tableau principal')}
               onClick={() => showOnBoard('cluster', node.id)}
             >
-              Show
+              {t('Show', 'Afficher')}
             </button>
             <button
               className="rounded border border-slate-300 px-1 text-[10px] hover:bg-slate-100"
-              title="Open this cluster, its sub-clusters and their codes and notes on a board of their own"
+              title={t(
+                'Open this cluster, its sub-clusters and their codes and notes on a board of their own',
+                'Ouvrir ce cluster, ses sous-clusters, leurs codes et leurs notes sur un tableau à part'
+              )}
               onClick={() => openCategoryOnBoard(node.id)}
             >
-              Open
+              {t('Open', 'Ouvrir')}
             </button>
             <button
               className="rounded border border-slate-300 px-1 text-[10px] hover:bg-slate-100"
-              title="Edit definition"
+              title={t('Edit definition', 'Modifier la définition')}
               onClick={() => {
                 setDefinitionDraft(node.definition)
                 setIsEditingDefinition((v) => !v)
               }}
             >
-              Def
+              {t('Def', 'Déf.')}
             </button>
             <button
               className="rounded border border-red-200 px-1 text-[10px] text-red-600 hover:bg-red-50"
               onClick={() => setIsConfirmingDelete(true)}
             >
-              Delete
+              {t('Delete', 'Supprimer')}
             </button>
           </div>
         </div>
 
         {isConfirmingDelete && (
           <div className="mt-1 flex items-center gap-1.5 rounded border border-red-200 bg-red-50 px-1.5 py-1 text-[10px]">
-            <span className="flex-1 text-slate-700">Delete &quot;{node.name}&quot;?</span>
+            <span className="flex-1 text-slate-700">
+              {t(`Delete "${node.name}"?`, `Supprimer « ${node.name} » ?`)}
+            </span>
             <button
               className="flex-shrink-0 rounded bg-red-600 px-1.5 py-0.5 font-medium text-white hover:bg-red-500"
               onClick={() => {
@@ -210,13 +258,13 @@ function ClusterRowShell({
                 setIsConfirmingDelete(false)
               }}
             >
-              Delete
+              {t('Delete', 'Supprimer')}
             </button>
             <button
               className="flex-shrink-0 rounded border border-slate-300 px-1.5 py-0.5 hover:bg-slate-100"
               onClick={() => setIsConfirmingDelete(false)}
             >
-              Cancel
+              {t('Cancel', 'Annuler')}
             </button>
           </div>
         )}
@@ -226,7 +274,10 @@ function ClusterRowShell({
             autoFocus
             className="mt-1 w-full rounded border border-slate-300 p-1 text-xs"
             rows={2}
-            placeholder="Definition — what this theme means, why it's distinct…"
+            placeholder={t(
+              "Definition — what this theme means, why it's distinct…",
+              'Définition — ce que ce thème signifie, ce qui le distingue…'
+            )}
             value={definitionDraft}
             onChange={(e) => setDefinitionDraft(e.target.value)}
             onBlur={commitDefinition}

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CategoryRecord } from '@shared/types'
+import { plural, useLanguage, useT } from '../lib/i18n'
 
 const MIN_ZOOM = 0.4
 const MAX_ZOOM = 1.6
@@ -28,6 +29,8 @@ interface PlanNode {
  * width).
  */
 function BoardPlanView({ categories, onPick }: BoardPlanViewProps): JSX.Element {
+  const t = useT()
+  const language = useLanguage()
   const roots = useMemo(() => {
     const ids = new Set(categories.map((c) => c.id))
     const nodes = new Map<string, PlanNode>(categories.map((c) => [c.id, { category: c, children: [] }]))
@@ -63,7 +66,10 @@ function BoardPlanView({ categories, onPick }: BoardPlanViewProps): JSX.Element 
   if (roots.length === 0) {
     return (
       <div className="flex flex-1 items-center justify-center text-sm text-slate-400">
-        No clusters on this board yet — the plan shows clusters only.
+        {t(
+          'No clusters on this board yet — the plan shows clusters only.',
+          'Aucun cluster sur ce tableau pour l’instant — le plan n’affiche que les clusters.'
+        )}
       </div>
     )
   }
@@ -71,8 +77,8 @@ function BoardPlanView({ categories, onPick }: BoardPlanViewProps): JSX.Element 
   const renderNode = (node: PlanNode, depth: number): JSX.Element => {
     const { category } = node
     const counts = [
-      category.codeIds.length ? `${category.codeIds.length} code${category.codeIds.length === 1 ? '' : 's'}` : '',
-      category.noteIds.length ? `${category.noteIds.length} note${category.noteIds.length === 1 ? '' : 's'}` : ''
+      category.codeIds.length ? plural(language, category.codeIds.length, 'code', 'codes') : '',
+      category.noteIds.length ? plural(language, category.noteIds.length, 'note', 'notes') : ''
     ]
       .filter(Boolean)
       .join(' · ')
@@ -85,7 +91,7 @@ function BoardPlanView({ categories, onPick }: BoardPlanViewProps): JSX.Element 
         <button
           className={`flex items-baseline gap-1.5 px-2 py-0.5 text-left text-white hover:brightness-110 ${depth === 0 ? 'text-base font-semibold' : depth === 1 ? 'text-sm font-semibold' : 'text-xs font-medium'}`}
           style={{ backgroundColor: category.color }}
-          title="Show this cluster on the board"
+          title={t('Show this cluster on the board', 'Afficher ce cluster sur le tableau')}
           onClick={() => onPick(category.id)}
         >
           <span>
@@ -110,7 +116,11 @@ function BoardPlanView({ categories, onPick }: BoardPlanViewProps): JSX.Element 
         {roots.map((root) => renderNode(root, 0))}
       </div>
       <div className="pointer-events-none fixed bottom-4 right-6 rounded bg-white/90 px-2 py-1 text-[11px] text-slate-500 shadow">
-        Plan · {Math.round(zoom * 100)}% · Ctrl+wheel to zoom · click a cluster to show it on the board
+        {t('Plan', 'Plan')} · {Math.round(zoom * 100)}% ·{' '}
+        {t(
+          'Ctrl+wheel to zoom · click a cluster to show it on the board',
+          'Ctrl+molette pour zoomer · cliquez sur un cluster pour l’afficher sur le tableau'
+        )}
       </div>
     </div>
   )

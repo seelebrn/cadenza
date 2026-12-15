@@ -19,6 +19,7 @@
 import type { CategoryRecord, ProjectData } from '@shared/types'
 import { getCases, getClusterPassages } from '@shared/comparison'
 import { shortCaseNames } from './reportBuilders'
+import { isStatementCategory } from '@shared/ipaStatements'
 
 export interface WorkshopPet {
   cluster: CategoryRecord
@@ -84,9 +85,18 @@ export function buildIpaWorkshop(data: ProjectData): IpaWorkshop {
     caseByName.set(fold(shortName.get(c.documentId) ?? ''), c.documentId)
     caseByName.set(fold(c.documentTitle), c.documentId)
   }
+  // "Camille", or "Dossier Camille", "Entretien de Camille", "TEP Camille"…
+  const folderName = (name: string): string =>
+    fold(name).replace(/^(dossier|entretien|cas|participant|participante|tep|pet|folder|interview|case)s?\s+(de\s+|d'|du\s+|of\s+)?/, '')
   const folderCase = new Map<string, string>()
+  const documentIds = new Set(cases.map((c) => c.documentId))
   for (const cluster of data.categories) {
-    const documentId = caseByName.get(fold(cluster.name))
+    // Declared when created ("+ Cluster" › Interview folder): whatever it holds.
+    if (cluster.folderFor && documentIds.has(cluster.folderFor)) {
+      folderCase.set(cluster.id, cluster.folderFor)
+      continue
+    }
+    const documentId = caseByName.get(fold(cluster.name)) ?? caseByName.get(folderName(cluster.name))
     if (!documentId) continue
     const own = casesOf(cluster.id)
     if (own.length === 0 || (own.length === 1 && own[0] === documentId)) folderCase.set(cluster.id, documentId)
@@ -162,3 +172,57 @@ export function belowHalf(contributors: number, participants: number): boolean {
 
 /** The tag marking the workshop's own memos (one per GET, one general). */
 export const WORKSHOP_MEMO_TAG = 'IPA workshop'
+
+export type IpaClusterRole =
+  | { role: 'pet'; documentId: string; participant: string }
+  | { role: 'subtheme'; participant: string }
+  | { role: 'get'; contributors: number; participants: number }
+  | { role: 'folder'; participant: string }
+
+/** What each cluster is in an IPA project, read as the workshop reads it —
+ * for the Codes and Notes trees, where every cluster otherwise looks the
+ * same. Empty unless the project is visibly doing IPA (an experiential
+ * statement written, or a group theme made in the workshop): elsewhere a
+ * cluster drawn from one interview is no personal theme. */
+export function ipaClusterRoles(data: ProjectData): Map<string, IpaClusterRole> {
+  const roles = new Map<string, IpaClusterRole>()
+  const statementTypes = new Set(data.noteCategories.filter(isStatementCategory).map((c) => c.id))
+  const doingIpa =
+    data.method === 'ipa' ||
+    data.categories.some((c) => c.groupTheme || c.folderFor) ||
+    data.notes.some((n) => n.noteCategoryId !== null && statementTypes.has(n.noteCategoryId))
+  if (!doingIpa) return roles
+  const workshop = buildIpaWorkshop(data)
+  const participantCount = workshop.cases.length
+  for (const c of workshop.cases) {
+    if (c.folderId) roles.set(c.folderId, { role: 'folder', participant: c.shortName })
+    for (const pet of c.pets) roles.set(pet.cluster.id, { role: 'pet', documentId: c.documentId, participant: c.shortName })
+  }
+  for (const get of workshop.gets) {
+    roles.set(get.cluster.id, { role: 'get', contributors: get.documentIds.length, participants: participantCount })
+  }
+  // Below a PET, its sub-themes.
+  const byParent = new Map<string, string[]>()
+  for (const c of data.categories) {
+    if (c.parentCategoryId) byParent.set(c.parentCategoryId, [...(byParent.get(c.parentCategoryId) ?? []), c.id])
+  }
+  for (const c of workshop.cases) {
+    for (const pet of c.pets) {
+      const stack = [...(byParent.get(pet.cluster.id) ?? [])]
+      while (stack.length > 0) {
+        const id = stack.pop()!
+        roles.set(id, { role: 'subtheme', participant: c.shortName })
+        stack.push(...(byParent.get(id) ?? []))
+      }
+    }
+  }
+  return roles
+}
+
+// Worked out once per state of the project, however many tree rows ask.
+const rolesCache = new WeakMap<ProjectData, Map<string, IpaClusterRole>>()
+export function cachedIpaClusterRoles(data: ProjectData): Map<string, IpaClusterRole> {
+  let roles = rolesCache.get(data)
+  if (!roles) rolesCache.set(data, (roles = ipaClusterRoles(data)))
+  return roles
+}

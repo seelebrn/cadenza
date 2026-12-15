@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { belowHalf, buildIpaWorkshop } from './ipaWorkshop'
+import { belowHalf, buildIpaWorkshop, ipaClusterRoles } from './ipaWorkshop'
 import type { CategoryRecord, CodeNode, DocumentRecord, ProjectData, Segment } from '@shared/types'
 
 function doc(id: string, title: string, importedAt: string): DocumentRecord {
@@ -86,6 +86,25 @@ describe('buildIpaWorkshop', () => {
     expect(workshop.cases[0].pets.map((p) => p.cluster.id)).toEqual(['pet1'])
   })
 
+  it('takes "Dossier Camille" or "Entretien de Camille" for Camille\'s folder too', () => {
+    for (const name of ['Dossier Camille', 'Entretien de Camille', 'TEP Camille']) {
+      const data = project([cluster('f', name), cluster('pet1', 'Alone at night', { parentCategoryId: 'f', codeIds: ['k1'] })])
+      expect(buildIpaWorkshop(data).cases[0].folderId).toBe('f')
+    }
+    expect(buildIpaWorkshop(project([cluster('f', 'Camille et la nuit', { codeIds: ['k1'] })])).cases[0].folderId).toBeNull()
+  })
+
+  it('takes a cluster declared as an interview\'s folder for it, whatever its name', () => {
+    const data = project([
+      cluster('f', 'Mes thèmes', { folderFor: 't' }),
+      cluster('pet', 'Thrown in', { parentCategoryId: 'f', codeIds: ['k3'] })
+    ])
+    const workshop = buildIpaWorkshop(data)
+    expect(workshop.cases[1].folderId).toBe('f')
+    expect(workshop.cases[1].pets.map((p) => p.cluster.id)).toEqual(['pet'])
+    expect(ipaClusterRoles(data).get('f')).toEqual({ role: 'folder', participant: 'Thomas' })
+  })
+
   it('treats a top cluster spanning interviews as a group theme, not a PET', () => {
     const workshop = buildIpaWorkshop(project([cluster('mixed', 'Mixed', { codeIds: ['k1', 'k3'] })]))
     expect(workshop.cases.flatMap((c) => c.pets)).toEqual([])
@@ -98,5 +117,31 @@ describe('belowHalf', () => {
     expect(belowHalf(1, 3)).toBe(true)
     expect(belowHalf(2, 4)).toBe(false)
     expect(belowHalf(0, 0)).toBe(false)
+  })
+})
+
+describe('ipaClusterRoles', () => {
+  const categories = [
+    cluster('folderC', 'Camille'),
+    cluster('pet1', 'Alone at night', { parentCategoryId: 'folderC', codeIds: ['k1'] }),
+    cluster('sub', 'Calling for help', { parentCategoryId: 'pet1', codeIds: ['k2'] }),
+    cluster('get', 'Being left alone', { groupTheme: true }),
+    cluster('pet2', 'Thrown in', { parentCategoryId: 'get', codeIds: ['k3'] })
+  ]
+
+  it('names each cluster\'s part in an IPA project', () => {
+    const roles = ipaClusterRoles(project(categories))
+    expect(Object.fromEntries(roles)).toEqual({
+      folderC: { role: 'folder', participant: 'Camille' },
+      pet1: { role: 'pet', documentId: 'c', participant: 'Camille' },
+      sub: { role: 'subtheme', participant: 'Camille' },
+      get: { role: 'get', contributors: 1, participants: 2 },
+      pet2: { role: 'pet', documentId: 't', participant: 'Thomas' }
+    })
+  })
+
+  it('says nothing in a project that is not doing IPA', () => {
+    const plain = categories.map((c) => ({ ...c, groupTheme: undefined }))
+    expect(ipaClusterRoles(project(plain)).size).toBe(0)
   })
 })

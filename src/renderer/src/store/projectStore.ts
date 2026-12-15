@@ -1,4 +1,6 @@
 import { create } from 'zustand'
+import { applyMethod as applyMethodOp, type Method } from '@shared/methods'
+import { t } from '../lib/i18n'
 import type { QdpxImportReport } from '@shared/refiQda'
 import type {
   BackupEntry,
@@ -124,7 +126,9 @@ interface ProjectState {
 
   loadRecent: () => Promise<void>
   removeRecent: (filePath: string) => Promise<void>
-  newProject: (name: string) => Promise<void>
+  newProject: (name: string, method?: Method) => Promise<void>
+  /** Sets the project up for another method (shows its tools, adds its note types). */
+  setMethod: (method: Method) => void
   openProject: () => Promise<void>
   openRecent: (filePath: string) => Promise<void>
   /** Opens the bundled example project via a save-a-copy dialog (see
@@ -181,7 +185,7 @@ interface ProjectState {
     answer: string,
     tags: string[],
     noteCategoryId: string | null
-  ) => void
+  ) => string | null
   addNoteToSelection: (
     documentId: string,
     start: number,
@@ -190,8 +194,9 @@ interface ProjectState {
     question: string | null,
     answer: string,
     tags: string[],
-    noteCategoryId: string | null
-  ) => void
+    noteCategoryId: string | null,
+    derivedFrom?: string[]
+  ) => string | null
   updateNote: (
     noteId: string,
     patch: { question?: string | null; answer?: string; tags?: string[]; noteCategoryId?: string | null }
@@ -213,7 +218,11 @@ interface ProjectState {
    * CategoryRecord.definition instead of CodeNode.definition. */
   setCategoryDefinition: (categoryId: string, definition: string) => void
   setCategoryGroupTheme: (categoryId: string, groupTheme: boolean) => void
+  /** A cluster standing for one interview: its participant's folder (IPA). */
+  createFolder: (documentId: string, name: string, color: string) => string | null
   setCategorySynthesis: (categoryId: string, synthesis: string) => void
+  /** Paragraph or line numbers in the reader, and how passages are cited. */
+  setNumbering: (numbering: 'none' | 'paragraph' | 'line') => void
   reparentCategory: (categoryId: string, parentCategoryId: string | null) => void
   /** Same as reparentCategory, but board-aware for a nesting change that
    * has no board-drag position behind it (the Workspace tree, Analysis):
@@ -452,8 +461,8 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     set({ recent })
   },
 
-  newProject: async (name) => {
-    const data = await window.api.project.create(name)
+  newProject: async (name, method) => {
+    const data = await window.api.project.create(name, method)
     set({ data, assets: {}, filePath: null, isDirty: true, error: null, past: [], future: [] })
     useWorkspaceUiStore.getState().resetForProjectSwitch()
   },
@@ -474,7 +483,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       useWorkspaceUiStore.getState().resetForProjectSwitch()
       await get().loadRecent()
     } catch (e) {
-      set({ error: `Could not open project: ${(e as Error).message}` })
+      set({ error: t(`Could not open project: ${(e as Error).message}`, `Impossible d'ouvrir le projet : ${(e as Error).message}`) })
     }
   },
 
@@ -493,7 +502,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       useWorkspaceUiStore.getState().resetForProjectSwitch()
       await get().loadRecent()
     } catch (e) {
-      set({ error: `Could not open ${filePath}: ${(e as Error).message}` })
+      set({ error: t(`Could not open ${filePath}: ${(e as Error).message}`, `Impossible d'ouvrir ${filePath} : ${(e as Error).message}`) })
     }
   },
 
@@ -513,7 +522,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       useWorkspaceUiStore.getState().resetForProjectSwitch()
       await get().loadRecent()
     } catch (e) {
-      set({ error: `Could not open the example project: ${(e as Error).message}` })
+      set({ error: t(`Could not open the example project: ${(e as Error).message}`, `Impossible d'ouvrir le projet d'exemple : ${(e as Error).message}`) })
     }
   },
 
@@ -527,7 +536,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       set({ filePath: result.filePath, isDirty: false })
       await get().loadRecent()
     } catch (e) {
-      set({ error: `Could not save project: ${(e as Error).message}` })
+      set({ error: t(`Could not save project: ${(e as Error).message}`, `Impossible d'enregistrer le projet : ${(e as Error).message}`) })
     } finally {
       set({ isSaving: false })
     }
@@ -543,7 +552,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       set({ filePath: result.filePath, isDirty: false })
       await get().loadRecent()
     } catch (e) {
-      set({ error: `Could not save project: ${(e as Error).message}` })
+      set({ error: t(`Could not save project: ${(e as Error).message}`, `Impossible d'enregistrer le projet : ${(e as Error).message}`) })
     } finally {
       set({ isSaving: false })
     }
@@ -567,7 +576,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     try {
       return await window.api.project.exportQdpx(data)
     } catch (e) {
-      set({ error: `Could not export: ${(e as Error).message}` })
+      set({ error: t(`Could not export: ${(e as Error).message}`, `Impossible d'exporter : ${(e as Error).message}`) })
       return null
     }
   },
@@ -580,7 +589,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       useWorkspaceUiStore.getState().resetForProjectSwitch()
       return result.report
     } catch (e) {
-      set({ error: `Could not import: ${(e as Error).message}` })
+      set({ error: t(`Could not import: ${(e as Error).message}`, `Impossible d'importer : ${(e as Error).message}`) })
       return null
     }
   },
@@ -600,7 +609,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
         future: []
       })
     } catch (e) {
-      set({ error: `Could not restore this backup: ${(e as Error).message}` })
+      set({ error: t(`Could not restore this backup: ${(e as Error).message}`, `Impossible de restaurer cette sauvegarde : ${(e as Error).message}`) })
     }
   },
 
@@ -675,7 +684,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       }
       get().updateProject((data) => ({ ...data, documents: [...data.documents, document] }))
     } catch (e) {
-      set({ error: `Could not import document: ${(e as Error).message}` })
+      set({ error: t(`Could not import document: ${(e as Error).message}`, `Impossible d'importer le document : ${(e as Error).message}`) })
     } finally {
       set({ isImporting: false })
     }
@@ -717,26 +726,32 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   moveSegment: (segmentId, documentId, start, end, text) =>
     get().updateProject((data) => moveSegmentOp(data, segmentId, { documentId, start, end, text })),
 
-  addNote: (attachedTo, question, answer, tags, noteCategoryId) =>
-    get().updateProject(
-      (data) => addNoteOp(data, { attachedTo, question, answer, tags, noteCategoryId }).data
-    ),
+  addNote: (attachedTo, question, answer, tags, noteCategoryId) => {
+    const { data } = get()
+    if (!data) return null
+    const result = addNoteOp(data, { attachedTo, question, answer, tags, noteCategoryId })
+    get().updateProject(() => result.data)
+    return result.noteId
+  },
 
   // Same deliberate non-clearing of the pending selection as applyCodeToSelection.
-  addNoteToSelection: (documentId, start, end, text, question, answer, tags, noteCategoryId) =>
-    get().updateProject(
-      (data) =>
-        addNoteToSelectionOp(data, {
-          documentId,
-          start,
-          end,
-          text,
-          question,
-          answer,
-          tags,
-          noteCategoryId
-        }).data
-    ),
+  addNoteToSelection: (documentId, start, end, text, question, answer, tags, noteCategoryId, derivedFrom) => {
+    const { data } = get()
+    if (!data) return null
+    const result = addNoteToSelectionOp(data, {
+      documentId,
+      start,
+      end,
+      text,
+      question,
+      answer,
+      tags,
+      noteCategoryId,
+      derivedFrom
+    })
+    get().updateProject(() => result.data)
+    return result.noteId
+  },
 
   updateNote: (noteId, patch) => get().updateProject((data) => updateNoteOp(data, noteId, patch)),
 
@@ -781,10 +796,26 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
 
   setCategoryDefinition: (categoryId, definition) =>
     get().updateProject((data) => setCategoryDefinitionOp(data, categoryId, definition)),
+  createFolder: (documentId, name, color) => {
+    let id: string | null = null
+    get().withBatch(() => {
+      id = get().createCategory(name, 'theme', color)
+      const created = id
+      if (created) {
+        get().updateProject((data) => ({
+          ...data,
+          categories: data.categories.map((c) => (c.id === created ? { ...c, folderFor: documentId } : c))
+        }))
+      }
+    })
+    return id
+  },
   setCategoryGroupTheme: (categoryId, groupTheme) =>
     get().updateProject((data) => setCategoryGroupThemeOp(data, categoryId, groupTheme)),
   setCategorySynthesis: (categoryId, synthesis) =>
     get().updateProject((data) => setCategorySynthesisOp(data, categoryId, synthesis)),
+  setNumbering: (numbering) => get().updateProject((data) => ({ ...data, numbering })),
+  setMethod: (method) => get().updateProject((data) => applyMethodOp(data, method)),
 
   reparentCategory: (categoryId, parentCategoryId) =>
     get().updateProject((data) => reparentCategoryOp(data, categoryId, parentCategoryId)),

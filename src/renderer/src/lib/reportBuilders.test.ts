@@ -722,6 +722,33 @@ describe('buildResultsDraftReport', () => {
     expect(textsOf(without, 'prompt')).toContain(announce)
   })
 
+  it('IPA: one section per group theme, each participant with their personal theme, located quotes and statements', () => {
+    // Camille's PET "Alone" holds code a (passages s1–s3), Thomas's "Tired" a
+    // note-statement on s4; the group theme "Worn out" gathers both.
+    const data = twoCaseData({
+      numbering: 'line',
+      codes: [makeCode('a', { name: 'Feeling alone' })],
+      codings: [
+        { id: 'c1', segmentId: 's1', codeId: 'a', createdAt: '0' },
+        { id: 'c3', segmentId: 's2', codeId: 'a', createdAt: '0' }
+      ],
+      notes: [makeNote('n1', { answer: 'Drained at night', attachedTo: { kind: 'segment', segmentId: 's4' } })],
+      categories: [
+        makeCategory('get', { name: 'Worn out', groupTheme: true }),
+        makeCategory('pet1', { name: 'Alone', parentCategoryId: 'get', codeIds: ['a'] }),
+        makeCategory('pet2', { name: 'Tired', parentCategoryId: 'get', noteIds: ['n1'] })
+      ]
+    })
+    const report = buildResultsDraftReport(data, { ...DRAFT_NONE, axis: 'ipa', language: 'fr', quotesPerItem: 1 })
+    expect(report.title).toBe('Project — Brouillon de résultats (IPA, par thème expérientiel de groupe)')
+    expect(sectionHeadings(report)).toEqual(['1 Worn out'])
+    expect(textsOf(report, 'label')).toEqual(['Camille — Alone', 'Thomas — Tired'])
+    expect(textsOf(report, 'quote')).toEqual(['« first » (Camille, l. 1)', '« tired » (Thomas, l. 1)'])
+    expect(textsOf(report, 'normal')).toEqual(['Énoncé expérientiel : Feeling alone', 'Énoncé expérientiel : Drained at night'])
+    expect(textsOf(report, 'meta')).toContain('Présent chez 2 participants sur 2 : Camille, Thomas.')
+    expect(textsOf(report, 'meta')).toContain('1 citation sur 2')
+  })
+
   it('a question among themes gets the question prompts', () => {
     const data = twoCaseData({ categories: [makeCategory('q1', { kind: 'question', name: 'Why?', codeIds: ['a'] })] })
     expect(textsOf(buildResultsDraftReport(data, DRAFT_NONE), 'prompt')).toEqual([

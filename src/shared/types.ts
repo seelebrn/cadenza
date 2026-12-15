@@ -102,6 +102,9 @@ export interface NoteRecord {
   /** Optional classification against ProjectData.noteCategories. */
   noteCategoryId: string | null
   attachedTo: NoteAttachment
+  /** The notes this one was drawn from — in IPA, the exploratory notes an
+   * experiential statement condenses. */
+  derivedFrom?: string[]
   createdAt: ISODateString
   updatedAt: ISODateString
 }
@@ -137,6 +140,10 @@ export interface CategoryRecord {
    * theme, so that one gathering a single participant's theme so far isn't
    * taken for that participant's own (see ipaWorkshop.ts). */
   groupTheme?: boolean
+  /** A participant's folder: the interview whose personal themes (IPA) this
+   * cluster holds — chosen when creating it ("+ Cluster" › Interview folder),
+   * whatever its name. */
+  folderFor?: string
   /** A question's earlier wordings, oldest first, each with when it was
    * replaced: how the AQA canevas evolved (Paillé & Mucchielli), kept for
    * the method section. Recorded on renaming a question-cluster. */
@@ -257,6 +264,14 @@ export interface ProjectData {
   boardClusters: BoardCluster[]
   boardLinks: BoardLink[]
   clusterLinks: ClusterLink[]
+  /** How passages are located — in the reader's gutter, quotes copied and
+   * exports: by paragraph (§3, the default) or by line (l. 12), lines being
+   * the transcript wrapped at a fixed width (see citation.ts); 'none' shows
+   * no numbers in the reader and cites by paragraph. */
+  numbering?: 'none' | 'paragraph' | 'line'
+  /** The analysis method the project is set up for (see methods.ts);
+   * absent in projects made before methods existed: everything shows. */
+  method?: 'thematic' | 'ipa' | 'aqa' | 'free'
 }
 
 export interface RecentProjectEntry {

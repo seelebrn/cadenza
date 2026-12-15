@@ -36,6 +36,8 @@ import BoardPlanView from './BoardPlanView'
 import ClusterFrame from './ClusterFrame'
 import { normalizeForFilter } from '../lib/noteFilter'
 import { layoutOverviewLabels, OVERVIEW_LINE_HEIGHT, OVERVIEW_PAD_X, OVERVIEW_PAD_Y } from '../lib/overviewLabels'
+import { plural, useLanguage, useT } from '../lib/i18n'
+import type { UiLanguage } from '../lib/i18n'
 
 /** On-screen width of a string in the board's overview-name font, cached:
  * the names are re-laid out on every zoom step. */
@@ -56,8 +58,8 @@ function measureOverviewText(text: string, fontPx: number): number {
   return width
 }
 
-function countLabel(count: number, noun: string): string {
-  return count ? `${count} ${noun}${count === 1 ? '' : 's'}` : ''
+function countLabel(language: UiLanguage, count: number, noun: string): string {
+  return count ? plural(language, count, noun, `${noun}s`) : ''
 }
 
 // Single source of truth for a card's rendered size lives in boardOps.ts —
@@ -203,6 +205,8 @@ function BoardView(): JSX.Element {
   const deleteClusterLink = useProjectStore((s) => s.deleteClusterLink)
   const applyTreeLayout = useProjectStore((s) => s.applyTreeLayout)
   const applyRadialLayout = useProjectStore((s) => s.applyRadialLayout)
+  const t = useT()
+  const language = useLanguage()
 
   const selectedBoardId = useWorkspaceUiStore((s) => s.selectedBoardId)
   const setSelectedBoardId = useWorkspaceUiStore((s) => s.setSelectedBoardId)
@@ -404,7 +408,7 @@ function BoardView(): JSX.Element {
       // own few loose cards would read as its total).
       const detail =
         isMapMode && !parentIds.has(category.id)
-          ? [countLabel(category.codeIds.length, 'code'), countLabel(category.noteIds.length, 'note')].filter(Boolean).join(' · ')
+          ? [countLabel(language, category.codeIds.length, 'code'), countLabel(language, category.noteIds.length, 'note')].filter(Boolean).join(' · ')
           : ''
       inputs.push({
         id: cluster.id,
@@ -418,7 +422,7 @@ function BoardView(): JSX.Element {
       })
     }
     return layoutOverviewLabels(inputs, detailZoom, measureOverviewText)
-  }, [data, detailZoom, isMapMode, clusters, categoriesById])
+  }, [data, detailZoom, isMapMode, clusters, categoriesById, language])
 
   /** The box of a code, note or cluster on this board, if it's here. */
   function boxOfRef(refType: 'code' | 'note' | 'cluster', refId: string): { x: number; y: number; width: number; height: number } | null {
@@ -623,7 +627,7 @@ function BoardView(): JSX.Element {
       ...items.map((i) => ({ x: i.x, y: i.y, width: CARD_WIDTH, height: CARD_HEIGHT }))
     ]
     if (boxes.length === 0) {
-      setExportMessage('Nothing on this board yet to export.')
+      setExportMessage(t('Nothing on this board yet to export.', 'Rien à exporter sur ce tableau pour l’instant.'))
       return
     }
     const pageWidth = Math.max(...boxes.map((b) => b.x + b.width)) + FIT_VIEW_PADDING
@@ -675,7 +679,7 @@ function BoardView(): JSX.Element {
       const html = `<!doctype html><html><head><meta charset="utf-8"><style>${css}\nhtml,body{margin:0;padding:0;}\n.board-export-hide{display:none !important;}</style></head><body>${snapshot.outerHTML}</body></html>`
 
       const savedPath = await window.api.export.boardPdf(html, pageWidth, pageHeight, currentBoard.name)
-      if (savedPath) setExportMessage(`Exported to ${savedPath}`)
+      if (savedPath) setExportMessage(t(`Exported to ${savedPath}`, `Exporté vers ${savedPath}`))
     } finally {
       setIsExportingPdf(false)
     }
@@ -1456,7 +1460,7 @@ function BoardView(): JSX.Element {
 
   function handleNewCluster(): void {
     if (!selectedBoardId || !currentBoard) return
-    const name = newClusterName.trim() || 'New cluster'
+    const name = newClusterName.trim() || t('New cluster', 'Nouveau cluster')
     // On the default board every category is shown automatically, packed
     // into free space around what's already placed — a fixed diagonal
     // position here could land on top of an existing cluster (or, with a
@@ -1493,27 +1497,30 @@ function BoardView(): JSX.Element {
           value={selectedBoardId ?? ''}
           onChange={(e) => setSelectedBoardId(e.target.value || null)}
         >
-          {boards.length === 0 && <option value="">No boards yet</option>}
+          {boards.length === 0 && <option value="">{t('No boards yet', 'Aucun tableau pour l’instant')}</option>}
           {boards.map((b) => (
             <option key={b.id} value={b.id}>
               {b.name}
-              {b.isDefault ? ' (default)' : ''}
+              {b.isDefault ? t(' (default)', ' (par défaut)') : ''}
             </option>
           ))}
         </select>
         {currentBoard && (
           <button
             className="rounded border border-red-200 px-2 py-1 text-xs text-red-600 hover:bg-red-50"
-            title="Delete this board (the codes, notes, and clusters placed on it are not affected — only this board's own layout)"
+            title={t(
+              "Delete this board (the codes, notes, and clusters placed on it are not affected — only this board's own layout)",
+              'Supprimer ce tableau (les codes, notes et clusters qui y sont placés ne sont pas touchés — seule la disposition de ce tableau disparaît)'
+            )}
             onClick={() => setConfirmingDeleteBoard(true)}
           >
-            Delete board
+            {t('Delete board', 'Supprimer le tableau')}
           </button>
         )}
         <div className="flex gap-1">
           <input
             className="rounded border border-slate-300 px-2 py-1 text-xs"
-            placeholder="New board name…"
+            placeholder={t('New board name…', 'Nom du nouveau tableau…')}
             value={newBoardName}
             onChange={(e) => setNewBoardName(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && handleCreateBoard()}
@@ -1522,7 +1529,7 @@ function BoardView(): JSX.Element {
             className="rounded bg-slate-900 px-2 py-1 text-xs font-medium text-white hover:bg-slate-700"
             onClick={handleCreateBoard}
           >
-            New board
+            {t('New board', 'Nouveau tableau')}
           </button>
         </div>
 
@@ -1538,7 +1545,7 @@ function BoardView(): JSX.Element {
                     else setCodeToAdd(e.target.value)
                   }}
                 >
-                  <option value="">+ Add code/item…</option>
+                  <option value="">{t('+ Add code/item…', '+ Ajouter un code/item…')}</option>
                   {availableCodes.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name}
@@ -1553,7 +1560,7 @@ function BoardView(): JSX.Element {
                     else setNoteToAdd(e.target.value)
                   }}
                 >
-                  <option value="">+ Add note…</option>
+                  <option value="">{t('+ Add note…', '+ Ajouter une note…')}</option>
                   {availableNotes.map((n) => (
                     <option key={n.id} value={n.id}>
                       {(n.question || n.answer).slice(0, 40)}
@@ -1564,13 +1571,13 @@ function BoardView(): JSX.Element {
                   className="rounded border border-slate-300 px-2 py-1 text-xs hover:bg-slate-100"
                   onClick={() => addAllCodesToBoard(currentBoard.id)}
                 >
-                  + Add all codes
+                  {t('+ Add all codes', '+ Ajouter tous les codes')}
                 </button>
                 <button
                   className="rounded border border-slate-300 px-2 py-1 text-xs hover:bg-slate-100"
                   onClick={() => addAllNotesToBoard(currentBoard.id)}
                 >
-                  + Add all notes
+                  {t('+ Add all notes', '+ Ajouter toutes les notes')}
                 </button>
               </>
             )}
@@ -1590,10 +1597,13 @@ function BoardView(): JSX.Element {
                 className={`rounded border px-2 py-1 text-xs ${
                   linkMode ? 'border-sky-500 bg-sky-500 text-white' : 'border-slate-300 hover:bg-slate-100'
                 }`}
-                title="Click one cluster, then another, to draw a labeled relationship between them (a thematic-map link)"
+                title={t(
+                  'Click one cluster, then another, to draw a labeled relationship between them (a thematic-map link)',
+                  'Cliquez sur un cluster, puis sur un autre, pour tracer entre eux une relation nommée (un lien de carte thématique)'
+                )}
                 onClick={() => setLinkMode((v) => !v)}
               >
-                🔗 {linkMode ? 'Linking: click two clusters' : 'Link clusters'}
+                🔗 {linkMode ? t('Linking: click two clusters', 'Liaison : cliquez sur deux clusters') : t('Link clusters', 'Relier des clusters')}
               </button>
               {linkMode && (
                 <label className="flex items-center gap-1 text-xs text-slate-500">
@@ -1602,7 +1612,7 @@ function BoardView(): JSX.Element {
                     checked={linkDirected}
                     onChange={(e) => setLinkDirected(e.target.checked)}
                   />
-                  Arrow
+                  {t('Arrow', 'Flèche')}
                 </label>
               )}
             </div>
@@ -1611,24 +1621,33 @@ function BoardView(): JSX.Element {
               <div className="flex items-center gap-1">
                 <button
                   className="rounded border border-slate-300 px-2 py-1 text-xs hover:bg-slate-100"
-                  title="Re-arrange this board's clusters as a top-down hierarchical tree, following their superordinate/subordinate structure — you can still drag them afterward"
+                  title={t(
+                    "Re-arrange this board's clusters as a top-down hierarchical tree, following their superordinate/subordinate structure — you can still drag them afterward",
+                    'Réorganiser les clusters de ce tableau en arbre hiérarchique de haut en bas, selon leur structure de niveaux — vous pourrez encore les déplacer ensuite'
+                  )}
                   onClick={() => applyTreeLayout(currentBoard.id)}
                 >
-                  Tree
+                  {t('Tree', 'Arbre')}
                 </button>
                 <button
                   className="rounded border border-slate-300 px-2 py-1 text-xs hover:bg-slate-100"
-                  title="Re-arrange this board's clusters radially around one focus cluster (the first one, by default) — you can still drag them afterward"
+                  title={t(
+                    "Re-arrange this board's clusters radially around one focus cluster (the first one, by default) — you can still drag them afterward",
+                    'Réorganiser les clusters de ce tableau en étoile autour d’un cluster central (le premier, par défaut) — vous pourrez encore les déplacer ensuite'
+                  )}
                   onClick={() => applyRadialLayout(currentBoard.id, clusters[0]?.categoryId ?? null)}
                 >
-                  Radial
+                  {t('Radial', 'Radial')}
                 </button>
               </div>
             )}
 
             <div
               className="flex overflow-hidden rounded border border-slate-300"
-              title="How ClusterLink relationships are drawn on this board: curved bows a link around an obstructing cluster and spreads parallel links apart; straight always draws a plain line, simpler to read but can cross another cluster or overlap a parallel link"
+              title={t(
+                'How ClusterLink relationships are drawn on this board: curved bows a link around an obstructing cluster and spreads parallel links apart; straight always draws a plain line, simpler to read but can cross another cluster or overlap a parallel link',
+                'Tracé des relations entre clusters sur ce tableau : « Courbes » contourne un cluster gênant et écarte les liens parallèles ; « Droites » trace toujours un simple trait, plus lisible mais qui peut traverser un autre cluster ou chevaucher un lien parallèle'
+              )}
             >
               <button
                 className={`px-2 py-1 text-xs ${
@@ -1636,7 +1655,7 @@ function BoardView(): JSX.Element {
                 }`}
                 onClick={() => setClusterLinkStyle(currentBoard.id, 'curved')}
               >
-                Curved
+                {t('Curved', 'Courbes')}
               </button>
               <button
                 className={`border-l border-slate-300 px-2 py-1 text-xs ${
@@ -1644,7 +1663,7 @@ function BoardView(): JSX.Element {
                 }`}
                 onClick={() => setClusterLinkStyle(currentBoard.id, 'straight')}
               >
-                Straight
+                {t('Straight', 'Droites')}
               </button>
             </div>
 
@@ -1657,7 +1676,7 @@ function BoardView(): JSX.Element {
                   else setCategoryToPlace(e.target.value)
                 }}
               >
-                <option value="">+ Place cluster…</option>
+                <option value="">{t('+ Place cluster…', '+ Placer un cluster…')}</option>
                 {placeableCategories.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
@@ -1671,12 +1690,12 @@ function BoardView(): JSX.Element {
                 value={newClusterKind}
                 onChange={(e) => setNewClusterKind(e.target.value as CategoryKind)}
               >
-                <option value="theme">Theme</option>
-                <option value="question">Question</option>
+                <option value="theme">{t('Theme', 'Thème')}</option>
+                <option value="question">{t('Question', 'Question')}</option>
               </select>
               <input
                 className="w-28 rounded border border-slate-300 px-2 py-1 text-xs"
-                placeholder="New cluster…"
+                placeholder={t('New cluster…', 'Nouveau cluster…')}
                 value={newClusterName}
                 onChange={(e) => setNewClusterName(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && handleNewCluster()}
@@ -1685,15 +1704,18 @@ function BoardView(): JSX.Element {
                 className="rounded border border-slate-300 px-2 py-1 text-xs hover:bg-slate-100"
                 onClick={handleNewCluster}
               >
-                + New cluster
+                {t('+ New cluster', '+ Nouveau cluster')}
               </button>
             </div>
             <button
               className="rounded border border-slate-300 px-2 py-1 text-xs hover:bg-slate-100"
-              title="Places every cluster's empty frame, without its codes/notes — for building a clean thematic-map figure"
+              title={t(
+                "Places every cluster's empty frame, without its codes/notes — for building a clean thematic-map figure",
+                'Place le cadre vide de chaque cluster, sans ses codes/notes — pour composer une carte thématique épurée'
+              )}
               onClick={() => addAllClustersToBoard(currentBoard.id, false, clusterFrameSize === 'compact')}
             >
-              + Add all clusters
+              {t('+ Add all clusters', '+ Ajouter tous les clusters')}
             </button>
             {/* Not on the default board: it shows every code and note inside its
                 clusters, so header-only frames would only be drawn over by
@@ -1702,7 +1724,10 @@ function BoardView(): JSX.Element {
             {!currentBoard.isDefault && (
               <div
                 className="flex overflow-hidden rounded border border-slate-300"
-                title="Compact sizes every cluster frame down to just its header, ignoring how many codes/notes it holds — for a board that only ever shows frames, never the items themselves. Switching this resizes whatever's already on the board too, not just future additions from “+ Add all clusters” (not “…and items”, which needs the room)."
+                title={t(
+                  "Compact sizes every cluster frame down to just its header, ignoring how many codes/notes it holds — for a board that only ever shows frames, never the items themselves. Switching this resizes whatever's already on the board too, not just future additions from “+ Add all clusters” (not “…and items”, which needs the room).",
+                  '« Compact » réduit chaque cadre de cluster à son seul en-tête, quel que soit le nombre de codes/notes qu’il contient — pour un tableau qui ne montre que les cadres, jamais les items. Basculer redimensionne aussi ce qui est déjà sur le tableau, pas seulement les ajouts futurs via « + Ajouter tous les clusters » (pas « …et items », qui a besoin de place).'
+                )}
               >
                 <button
                   className={`px-2 py-1 text-xs ${
@@ -1710,7 +1735,7 @@ function BoardView(): JSX.Element {
                   }`}
                   onClick={() => setClusterFrameSize(currentBoard.id, 'compact')}
                 >
-                  Compact
+                  {t('Compact', 'Compact')}
                 </button>
                 <button
                   className={`border-l border-slate-300 px-2 py-1 text-xs ${
@@ -1718,16 +1743,19 @@ function BoardView(): JSX.Element {
                   }`}
                   onClick={() => setClusterFrameSize(currentBoard.id, 'full')}
                 >
-                  Full
+                  {t('Full', 'Complet')}
                 </button>
               </div>
             )}
             <button
               className="rounded border border-slate-300 px-2 py-1 text-xs hover:bg-slate-100"
-              title="Places every cluster along with its codes/notes, same as this board's normal working view"
+              title={t(
+                "Places every cluster along with its codes/notes, same as this board's normal working view",
+                'Place chaque cluster avec ses codes/notes, comme dans la vue de travail habituelle de ce tableau'
+              )}
               onClick={() => addAllClustersToBoard(currentBoard.id, true)}
             >
-              + Add all clusters and items
+              {t('+ Add all clusters and items', '+ Ajouter tous les clusters et items')}
             </button>
           </>
         )}
@@ -1738,30 +1766,42 @@ function BoardView(): JSX.Element {
               className="rounded border border-slate-300 px-1.5 py-0.5 hover:bg-slate-100"
               title={
                 currentBoard.isDefault
-                  ? 'Drop every dragged/resized position on this board and recompute the default grid layout from scratch'
-                  : 'Put every cluster back into a nested/contained arrangement — undoes whatever Tree, Radial, or manual dragging left behind'
+                  ? t(
+                      'Drop every dragged/resized position on this board and recompute the default grid layout from scratch',
+                      'Oublier toutes les positions et tailles modifiées sur ce tableau et recalculer entièrement la grille par défaut'
+                    )
+                  : t(
+                      'Put every cluster back into a nested/contained arrangement — undoes whatever Tree, Radial, or manual dragging left behind',
+                      'Remettre chaque cluster dans une disposition imbriquée — annule ce qu’ont laissé Arbre, Radial ou les déplacements manuels'
+                    )
               }
               onClick={() => setConfirmingResetLayout(true)}
             >
-              Reset placement
+              {t('Reset placement', 'Réinitialiser la disposition')}
             </button>
           )}
           {currentBoard && (
             <button
               className="rounded border border-slate-300 px-1.5 py-0.5 hover:bg-slate-100 disabled:opacity-40"
-              title="Export this board's full layout (not just what's currently visible) as a single-page PDF"
+              title={t(
+                "Export this board's full layout (not just what's currently visible) as a single-page PDF",
+                'Exporter toute la disposition de ce tableau (pas seulement la partie visible) en un PDF d’une seule page'
+              )}
               disabled={isExportingPdf}
               onClick={() => void handleExportBoardPdf()}
             >
-              {isExportingPdf ? 'Exporting…' : 'Export as PDF'}
+              {isExportingPdf ? t('Exporting…', 'Export en cours…') : t('Export as PDF', 'Exporter en PDF')}
             </button>
           )}
           <span className="relative">
             <input
               ref={findInputRef}
               className="w-36 rounded border border-slate-300 px-2 py-0.5 text-xs"
-              placeholder="Find on board… (Ctrl+F)"
-              title="Type a code, note or cluster name, then Enter — brings it into view"
+              placeholder={t('Find on board… (Ctrl+F)', 'Chercher sur le tableau… (Ctrl+F)')}
+              title={t(
+                'Type a code, note or cluster name, then Enter — brings it into view',
+                'Tapez le nom d’un code, d’une note ou d’un cluster, puis Entrée — pour l’afficher'
+              )}
               value={findQuery}
               onChange={(e) => setFindQuery(e.target.value)}
               onKeyDown={(e) => {
@@ -1774,7 +1814,7 @@ function BoardView(): JSX.Element {
             />
             {findQuery.trim() !== '' && (
               <ul className="absolute right-0 top-full z-30 mt-1 max-h-72 w-72 overflow-auto rounded border border-slate-300 bg-white py-1 text-xs shadow-lg">
-                {findMatches.length === 0 && <li className="px-2 py-1 text-slate-400">Nothing on this board matches.</li>}
+                {findMatches.length === 0 && <li className="px-2 py-1 text-slate-400">{t('Nothing on this board matches.', 'Rien ne correspond sur ce tableau.')}</li>}
                 {findMatches.map((m) => (
                   <li key={`${m.refType}:${m.refId}`}>
                     <button
@@ -1796,27 +1836,37 @@ function BoardView(): JSX.Element {
           </span>
           <button
             className={`rounded border px-1.5 py-0.5 ${isPlanView ? 'border-slate-700 bg-slate-700 text-white' : 'border-slate-300 hover:bg-slate-100'}`}
-            title="Plan: the clusters alone, nested, with what each holds — a map of the whole board that fits on screen. Click a cluster there to come back to it here."
+            title={t(
+              'Plan: the clusters alone, nested, with what each holds — a map of the whole board that fits on screen. Click a cluster there to come back to it here.',
+              'Plan : les clusters seuls, imbriqués, avec leur contenu — une carte de tout le tableau qui tient à l’écran. Cliquez sur un cluster pour y revenir ici.'
+            )}
             onClick={() => setIsPlanView((v) => !v)}
           >
-            Plan
+            {t('Plan', 'Plan')}
           </button>
           <span className="tabular-nums">{Math.round(zoom * 100)}%</span>
           <button
             className="rounded border border-slate-300 px-1.5 py-0.5 hover:bg-slate-100"
             onClick={handleFitToView}
           >
-            Fit view
+            {t('Fit view', 'Tout afficher')}
           </button>
           <button
             className="rounded border border-slate-300 px-1.5 py-0.5 hover:bg-slate-100"
             onClick={() => setZoom(1)}
           >
-            Reset zoom
+            {t('Reset zoom', 'Réinitialiser le zoom')}
           </button>
           <button
             className={`rounded border px-1.5 py-0.5 ${isHelpOpen ? 'border-slate-700 bg-slate-700 text-white' : 'border-slate-300 hover:bg-slate-100'}`}
-            title={isHelpOpen ? 'Hide how the board works' : 'How the board works: zooming, filing cards, nesting and linking'}
+            title={
+              isHelpOpen
+                ? t('Hide how the board works', 'Masquer le mode d’emploi du tableau')
+                : t(
+                    'How the board works: zooming, filing cards, nesting and linking',
+                    'Mode d’emploi du tableau : zoomer, classer les cartes, imbriquer et relier'
+                  )
+            }
             aria-expanded={isHelpOpen}
             onClick={() => setIsHelpOpen((v) => !v)}
           >
@@ -1830,11 +1880,27 @@ function BoardView(): JSX.Element {
           <span className="flex-1 text-amber-900">
             {unfiledNotice.length === 1 ? (
               <>
-                “{unfiledNotice[0].label}” was dropped outside every cluster, so it is now <strong>unfiled in the whole project</strong>, not just on this board.
+                {language === 'fr' ? (
+                  <>
+                    « {unfiledNotice[0].label} » a été déposé hors de tout cluster : il n’est donc plus <strong>classé nulle part dans le projet</strong>, pas seulement sur ce tableau.
+                  </>
+                ) : (
+                  <>
+                    “{unfiledNotice[0].label}” was dropped outside every cluster, so it is now <strong>unfiled in the whole project</strong>, not just on this board.
+                  </>
+                )}
               </>
             ) : (
               <>
-                {unfiledNotice.length} cards were dropped outside every cluster, so they are now <strong>unfiled in the whole project</strong>, not just on this board.
+                {language === 'fr' ? (
+                  <>
+                    {unfiledNotice.length} cartes ont été déposées hors de tout cluster : elles ne sont donc plus <strong>classées nulle part dans le projet</strong>, pas seulement sur ce tableau.
+                  </>
+                ) : (
+                  <>
+                    {unfiledNotice.length} cards were dropped outside every cluster, so they are now <strong>unfiled in the whole project</strong>, not just on this board.
+                  </>
+                )}
               </>
             )}
           </span>
@@ -1845,24 +1911,26 @@ function BoardView(): JSX.Element {
               setUnfiledNotice(null)
             }}
           >
-            Undo
+            {t('Undo', 'Annuler')}
           </button>
           <button
             className="flex-shrink-0 rounded border border-amber-300 bg-white px-2 py-1 hover:bg-amber-100"
-            title="Jump to it on the main board, which shows everything"
+            title={t('Jump to it on the main board, which shows everything', 'Y aller sur le tableau principal, qui montre tout')}
             onClick={() => {
               const first = unfiledNotice[0]
               setUnfiledNotice(null)
               showOnBoard(first.refType, first.refId)
             }}
           >
-            {unfiledNotice.length === 1 ? 'Show on main board' : 'Show the first on main board'}
+            {unfiledNotice.length === 1
+              ? t('Show on main board', 'Afficher sur le tableau principal')
+              : t('Show the first on main board', 'Afficher la première sur le tableau principal')}
           </button>
           <button
             className="flex-shrink-0 rounded border border-slate-300 bg-white px-2 py-1 hover:bg-slate-100"
             onClick={() => setUnfiledNotice(null)}
           >
-            Dismiss
+            {t('Dismiss', 'Fermer')}
           </button>
         </div>
       )}
@@ -1874,7 +1942,7 @@ function BoardView(): JSX.Element {
             className="flex-shrink-0 rounded border border-slate-300 px-2 py-1 hover:bg-slate-100"
             onClick={() => setExportMessage(null)}
           >
-            Dismiss
+            {t('Dismiss', 'Fermer')}
           </button>
         </div>
       )}
@@ -1883,8 +1951,14 @@ function BoardView(): JSX.Element {
         <div className="flex items-center gap-2 border-b border-red-200 bg-red-50 px-4 py-1.5 text-xs">
           <span className="text-slate-700">
             {currentBoard.isDefault
-              ? "Reset every cluster and item on this board back to its automatic default layout? Any positions you've dragged or resized here will be lost — the underlying codes, notes, and clusters themselves are not affected."
-              : "Put every cluster on this board back into a nested, contained arrangement (like the default board's own layout)? Any positions from Tree, Radial, or manual dragging will be lost — the underlying codes, notes, and clusters themselves are not affected."}
+              ? t(
+                  "Reset every cluster and item on this board back to its automatic default layout? Any positions you've dragged or resized here will be lost — the underlying codes, notes, and clusters themselves are not affected.",
+                  'Remettre chaque cluster et item de ce tableau dans sa disposition automatique par défaut ? Les positions et tailles que vous avez modifiées ici seront perdues — les codes, notes et clusters eux-mêmes ne sont pas touchés.'
+                )
+              : t(
+                  "Put every cluster on this board back into a nested, contained arrangement (like the default board's own layout)? Any positions from Tree, Radial, or manual dragging will be lost — the underlying codes, notes, and clusters themselves are not affected.",
+                  'Remettre chaque cluster de ce tableau dans une disposition imbriquée (comme celle du tableau par défaut) ? Les positions issues d’Arbre, de Radial ou des déplacements manuels seront perdues — les codes, notes et clusters eux-mêmes ne sont pas touchés.'
+                )}
           </span>
           <button
             className="flex-shrink-0 rounded bg-red-600 px-2 py-1 font-medium text-white hover:bg-red-500"
@@ -1893,13 +1967,13 @@ function BoardView(): JSX.Element {
               setConfirmingResetLayout(false)
             }}
           >
-            Reset
+            {t('Reset', 'Réinitialiser')}
           </button>
           <button
             className="flex-shrink-0 rounded border border-slate-300 px-2 py-1 hover:bg-slate-100"
             onClick={() => setConfirmingResetLayout(false)}
           >
-            Cancel
+            {t('Cancel', 'Annuler')}
           </button>
         </div>
       )}
@@ -1908,8 +1982,14 @@ function BoardView(): JSX.Element {
         <div className="flex items-center gap-2 border-b border-red-200 bg-red-50 px-4 py-1.5 text-xs">
           <span className="text-slate-700">
             {currentBoard.isDefault
-              ? `Delete "${currentBoard.name}"? This is the default board — it auto-shows every code, note, and cluster, and another board will become the new default in its place. The codes, notes, and clusters themselves are not affected, only this board's own layout.`
-              : `Delete "${currentBoard.name}"? The codes, notes, and clusters placed here are not affected — only this board's own layout is removed.`}
+              ? t(
+                  `Delete "${currentBoard.name}"? This is the default board — it auto-shows every code, note, and cluster, and another board will become the new default in its place. The codes, notes, and clusters themselves are not affected, only this board's own layout.`,
+                  `Supprimer « ${currentBoard.name} » ? C’est le tableau par défaut — il montre automatiquement chaque code, note et cluster, et un autre tableau deviendra le tableau par défaut à sa place. Les codes, notes et clusters eux-mêmes ne sont pas touchés, seule la disposition de ce tableau disparaît.`
+                )
+              : t(
+                  `Delete "${currentBoard.name}"? The codes, notes, and clusters placed here are not affected — only this board's own layout is removed.`,
+                  `Supprimer « ${currentBoard.name} » ? Les codes, notes et clusters placés ici ne sont pas touchés — seule la disposition de ce tableau disparaît.`
+                )}
           </span>
           <button
             className="flex-shrink-0 rounded bg-red-600 px-2 py-1 font-medium text-white hover:bg-red-500"
@@ -1918,24 +1998,24 @@ function BoardView(): JSX.Element {
               setConfirmingDeleteBoard(false)
             }}
           >
-            Delete
+            {t('Delete', 'Supprimer')}
           </button>
           <button
             className="flex-shrink-0 rounded border border-slate-300 px-2 py-1 hover:bg-slate-100"
             onClick={() => setConfirmingDeleteBoard(false)}
           >
-            Cancel
+            {t('Cancel', 'Annuler')}
           </button>
         </div>
       )}
 
       {linkPendingTarget && (
         <div className="flex items-center gap-2 border-b border-sky-200 bg-sky-50 px-4 py-1.5 text-xs">
-          <span className="text-slate-600">Label this relationship:</span>
+          <span className="text-slate-600">{t('Label this relationship:', 'Nommez cette relation :')}</span>
           <input
             autoFocus
             className="w-64 rounded border border-slate-300 px-2 py-1"
-            placeholder="e.g. shapes, contrasts with…"
+            placeholder={t('e.g. shapes, contrasts with…', 'p. ex. façonne, s’oppose à…')}
             value={linkLabelDraft}
             onChange={(e) => setLinkLabelDraft(e.target.value)}
             onKeyDown={(e) => {
@@ -1947,13 +2027,13 @@ function BoardView(): JSX.Element {
             className="rounded bg-sky-600 px-2 py-1 font-medium text-white hover:bg-sky-500"
             onClick={handleConfirmPendingLink}
           >
-            Add link
+            {t('Add link', 'Ajouter le lien')}
           </button>
           <button
             className="rounded border border-slate-300 px-2 py-1 hover:bg-slate-100"
             onClick={() => setLinkPendingTarget(null)}
           >
-            Cancel
+            {t('Cancel', 'Annuler')}
           </button>
         </div>
       )}
@@ -1961,24 +2041,28 @@ function BoardView(): JSX.Element {
       {currentBoard && isHelpOpen && (
         <p className="border-b border-slate-100 bg-white px-4 py-1 text-[11px] text-slate-400">
           {currentBoard.isDefault &&
-            'Every code, note, and cluster is shown automatically on this default board. '}
-          Ctrl/Cmd+scroll to zoom, double-click a cluster's empty space to zoom to it (cluster names stay readable
-          zoomed out) · drop a card into a cluster to file it there (cards inside a cluster are
-          arranged automatically; drop it on empty space to take it out) · hold Shift while dragging a card near
-          another to link them (a plain drop never links); linked cards move together (Ctrl/Cmd+drag to move just
-          one) · drag a cluster into another to nest it there — drop it with the pointer on a cluster's header to
-          put it directly in that cluster, even when it's full (clusters inside a superordinate are arranged
-          automatically and it grows to hold them; drag one out, shift+drag it, or shrink the superordinate past
-          it, to take it out) · resize a top-level cluster around others to nest them · click the × on a
-          connector to unlink · right-click a code/note card for its full info and verbatim excerpts
+            t(
+              'Every code, note, and cluster is shown automatically on this default board. ',
+              'Chaque code, note et cluster s’affiche automatiquement sur ce tableau par défaut. '
+            )}
+          {t(
+            "Ctrl/Cmd+scroll to zoom, double-click a cluster's empty space to zoom to it (cluster names stay readable zoomed out) · drop a card into a cluster to file it there (cards inside a cluster are arranged automatically; drop it on empty space to take it out) · hold Shift while dragging a card near another to link them (a plain drop never links); linked cards move together (Ctrl/Cmd+drag to move just one) · drag a cluster into another to nest it there — drop it with the pointer on a cluster's header to put it directly in that cluster, even when it's full (clusters inside a superordinate are arranged automatically and it grows to hold them; drag one out, shift+drag it, or shrink the superordinate past it, to take it out) · resize a top-level cluster around others to nest them · click the × on a connector to unlink · right-click a code/note card for its full info and verbatim excerpts",
+            'Ctrl/Cmd+molette pour zoomer, double-cliquez dans l’espace vide d’un cluster pour zoomer dessus (les noms des clusters restent lisibles en vue éloignée) · déposez une carte dans un cluster pour l’y classer (les cartes d’un cluster se rangent automatiquement ; déposez-la dans un espace vide pour l’en sortir) · maintenez Maj en faisant glisser une carte près d’une autre pour les relier (un simple dépôt ne relie jamais) ; les cartes reliées se déplacent ensemble (Ctrl/Cmd+glisser pour n’en déplacer qu’une) · faites glisser un cluster dans un autre pour l’y imbriquer — déposez-le avec le pointeur sur l’en-tête d’un cluster pour le placer directement dans ce cluster, même s’il est plein (les clusters d’un cluster de niveau supérieur se rangent automatiquement et celui-ci s’agrandit pour les contenir ; faites-en glisser un dehors, Maj+glisser, ou rétrécissez le cluster supérieur au-delà, pour l’en sortir) · redimensionnez un cluster de premier niveau autour d’autres pour les imbriquer · cliquez sur le × d’un connecteur pour délier · clic droit sur une carte de code/note pour ses informations complètes et ses extraits textuels'
+          )}
           {!currentBoard.isDefault &&
-            ' · "Link clusters" then click two clusters to draw a labeled thematic-map relationship between them'}
+            t(
+              ' · "Link clusters" then click two clusters to draw a labeled thematic-map relationship between them',
+              ' · « Relier des clusters », puis cliquez sur deux clusters pour tracer entre eux une relation nommée de carte thématique'
+            )}
         </p>
       )}
 
       {!currentBoard ? (
         <div className="flex flex-1 items-center justify-center text-sm text-slate-400">
-          Create a board to start grouping codes, notes, and quotes spatially.
+          {t(
+            'Create a board to start grouping codes, notes, and quotes spatially.',
+            'Créez un tableau pour commencer à regrouper spatialement codes, notes et extraits.'
+          )}
         </div>
       ) : (
         isPlanView ? (
@@ -2436,7 +2520,7 @@ function BoardView(): JSX.Element {
                   key={link.id}
                   className="board-export-hide pointer-events-auto absolute flex h-4 w-4 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-slate-400 bg-white text-[10px] leading-none text-slate-500 shadow hover:border-red-400 hover:text-red-500"
                   style={{ left: midX, top: midY }}
-                  title="Unlink"
+                  title={t('Unlink', 'Délier')}
                   onClick={() => unlinkItemsAction(link.id)}
                 >
                   ×
@@ -2451,7 +2535,7 @@ function BoardView(): JSX.Element {
                   key={link.id}
                   className="board-export-hide pointer-events-auto absolute flex h-4 w-4 -translate-x-1/2 items-center justify-center rounded-full border border-slate-400 bg-white text-[10px] leading-none text-slate-500 shadow hover:border-red-400 hover:text-red-500"
                   style={{ left: midX, top: midY + 12 }}
-                  title="Remove this relationship"
+                  title={t('Remove this relationship', 'Supprimer cette relation')}
                   onClick={() => deleteClusterLink(link.id)}
                 >
                   ×

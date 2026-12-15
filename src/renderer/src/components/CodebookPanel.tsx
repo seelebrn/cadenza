@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useFeatures } from '../lib/methods'
 import type { DragEvent } from 'react'
 import { useProjectStore } from '../store/projectStore'
 import { useWorkspaceUiStore } from '../store/workspaceUiStore'
@@ -17,6 +18,8 @@ import type { TreeNode } from '../lib/codebookTree'
 import type { CategoryKind, CodeNode, TagKind } from '@shared/types'
 import ClusterRowShell from './ClusterRowShell'
 import RenameDialog from './RenameDialog'
+import { useT } from '../lib/i18n'
+import { shortCaseNames } from '../lib/reportBuilders'
 
 const PALETTE = ['#ef4444', '#f97316', '#eab308', '#22c55e', '#14b8a6', '#3b82f6', '#8b5cf6', '#ec4899']
 
@@ -29,6 +32,7 @@ type MergedRootNode =
   | { kind: 'cluster'; id: string; createdAt: string; node: ClusterTreeNode }
 
 function CodebookPanel(): JSX.Element {
+  const t = useT()
   const data = useProjectStore((s) => s.data)
   const addCode = useProjectStore((s) => s.addCode)
   const reparentCode = useProjectStore((s) => s.reparentCode)
@@ -57,7 +61,12 @@ function CodebookPanel(): JSX.Element {
   // Analysis > Clusters and the board's own "+ New cluster" already offer;
   // this form used to hardcode 'theme', making it impossible to create an
   // AQA-style question-cluster from the Workspace sidebar.
-  const [newClusterKind, setNewClusterKind] = useState<CategoryKind>('theme')
+  // 'folder': a participant's folder (IPA), tied to the interview chosen.
+  const [newClusterKind, setNewClusterKind] = useState<CategoryKind | 'folder'>('theme')
+  const [folderDocumentId, setFolderDocumentId] = useState('')
+  const features = useFeatures()
+  const createFolder = useProjectStore((s) => s.createFolder)
+  const shortNames = useMemo(() => shortCaseNames(data?.documents ?? []), [data?.documents])
   const [isRootDragOver, setIsRootDragOver] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   // "This doc" narrows the codebook to the open document — the codes used
@@ -129,10 +138,18 @@ function CodebookPanel(): JSX.Element {
 
   function handleCreate(): void {
     const name = newName.trim()
+    if (newKind === 'cluster' && newClusterKind === 'folder') {
+      const documentId = folderDocumentId || selectedDocumentId || data?.documents[0]?.id
+      if (!documentId) return
+      createFolder(documentId, name || shortNames.get(documentId) || '', '#64748b')
+      setNewName('')
+      return
+    }
     if (!name) return
     if (newKind === 'cluster') {
+      const clusterKind: CategoryKind = newClusterKind === 'question' ? 'question' : 'theme'
       withBatch(() => {
-        const clusterId = createCategory(name, newClusterKind, nextColor(codes.length + clusters.length))
+        const clusterId = createCategory(name, clusterKind, nextColor(codes.length + clusters.length))
         if (clusterId && activeSpan) {
           fileSpanUnderCategory(activeSpan.documentId, activeSpan.start, activeSpan.end, activeSpan.text, clusterId)
         }
@@ -173,11 +190,14 @@ function CodebookPanel(): JSX.Element {
       {activeSpan && (
         <div className="border-b border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
           <p className="mb-1 font-medium">
-            Apply as many codes/clusters as you like to the highlighted text below, then clear it:
+            {t(
+              'Apply as many codes/clusters as you like to the highlighted text below, then clear it:',
+              'Appliquez autant de codes et de clusters que vous voulez au texte surligné ci-dessous, puis effacez la sélection :'
+            )}
           </p>
           <p className="italic">&ldquo;{activeSpan.text}&rdquo;</p>
           <button className="mt-1 text-amber-700 underline" onClick={clearUi}>
-            Done — clear selection
+            {t('Done — clear selection', 'Terminé — effacer la sélection')}
           </button>
         </div>
       )}
@@ -188,18 +208,39 @@ function CodebookPanel(): JSX.Element {
           value={newKind}
           onChange={(e) => setNewKind(e.target.value as TagKind | 'cluster')}
         >
-          <option value="code">Code</option>
-          <option value="cluster">Cluster</option>
+          <option value="code">{t('Code', 'Code')}</option>
+          <option value="cluster">{t('Cluster', 'Cluster')}</option>
         </select>
         {newKind === 'cluster' && (
           <select
             className="rounded border border-slate-300 text-xs"
             value={newClusterKind}
-            title="A theme is an emergent grouping; a question is itself the analytic question (AQA-style) — whatever's filed under it reads as evidence/answers."
-            onChange={(e) => setNewClusterKind(e.target.value as CategoryKind)}
+            title={t(
+              "A theme is an emergent grouping; a question is itself the analytic question (AQA-style) — whatever's filed under it reads as evidence/answers.",
+              'Un thème est un regroupement émergent ; une question est elle-même la question analytique (façon AQA) — ce qui est classé dessous se lit comme éléments de réponse.'
+            )}
+            onChange={(e) => {
+              setNewClusterKind(e.target.value as CategoryKind | 'folder')
+              if (e.target.value === 'folder') setFolderDocumentId(selectedDocumentId ?? data?.documents[0]?.id ?? '')
+            }}
           >
-            <option value="theme">Theme</option>
-            <option value="question">Question</option>
+            <option value="theme">{t('Theme', 'Thème')}</option>
+            {features.questions && <option value="question">{t('Question', 'Question')}</option>}
+            {features.ipa && <option value="folder">{t('Interview folder', "Dossier d'entretien")}</option>}
+          </select>
+        )}
+        {newKind === 'cluster' && newClusterKind === 'folder' && (
+          <select
+            className="max-w-[7rem] rounded border border-slate-300 text-xs"
+            title={t('The interview this folder stands for', "L'entretien dont c'est le dossier")}
+            value={folderDocumentId}
+            onChange={(e) => setFolderDocumentId(e.target.value)}
+          >
+            {(data?.documents ?? []).map((d) => (
+              <option key={d.id} value={d.id}>
+                {shortNames.get(d.id) ?? d.title}
+              </option>
+            ))}
           </select>
         )}
         <input
@@ -207,9 +248,11 @@ function CodebookPanel(): JSX.Element {
           placeholder={
             newKind === 'cluster'
               ? newClusterKind === 'question'
-                ? 'New analytic question…'
-                : 'New theme…'
-              : `New ${newKind}…`
+                ? t('New analytic question…', 'Nouvelle question analytique…')
+                : newClusterKind === 'folder'
+                  ? t('Name (optional)', 'Nom (facultatif)')
+                  : t('New theme…', 'Nouveau thème…')
+              : t(`New ${newKind}…`, newKind === 'item' ? 'Nouvel item…' : 'Nouveau code…')
           }
           value={newName}
           onChange={(e) => setNewName(e.target.value)}
@@ -219,32 +262,35 @@ function CodebookPanel(): JSX.Element {
           className="rounded bg-slate-900 px-2 py-1 text-xs font-medium text-white hover:bg-slate-700"
           onClick={handleCreate}
         >
-          Add
+          {t('Add', 'Ajouter')}
         </button>
       </div>
 
       <div className="flex items-center gap-2 border-b border-slate-200 p-2 text-xs text-slate-500">
         <input
           className="min-w-0 flex-1 rounded border border-slate-300 px-2 py-1 text-xs"
-          placeholder="Filter codes/clusters…"
+          placeholder={t('Filter codes/clusters…', 'Filtrer codes et clusters…')}
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
         />
         <span className="flex flex-shrink-0 overflow-hidden rounded border border-slate-300">
           <button
             className={`px-1.5 py-0.5 ${scope === 'document' ? 'bg-slate-700 text-white' : 'hover:bg-slate-100'} disabled:opacity-40`}
-            title="Only the codes used in the open document (and those not used yet), with the clusters holding them"
+            title={t(
+              'Only the codes used in the open document (and those not used yet), with the clusters holding them',
+              'Seulement les codes utilisés dans le document ouvert (et ceux pas encore utilisés), avec les clusters qui les contiennent'
+            )}
             disabled={!selectedDocumentId}
             onClick={() => setScope('document')}
           >
-            This doc
+            {t('This doc', 'Ce doc')}
           </button>
           <button
             className={`px-1.5 py-0.5 ${scope === 'all' ? 'bg-slate-700 text-white' : 'hover:bg-slate-100'}`}
-            title="Every code in the project"
+            title={t('Every code in the project', 'Tous les codes du projet')}
             onClick={() => setScope('all')}
           >
-            All
+            {t('All', 'Tous')}
           </button>
         </span>
       </div>
@@ -261,16 +307,18 @@ function CodebookPanel(): JSX.Element {
         {mergedRoots.length === 0 && (
           <p className="p-3 text-center text-sm text-slate-400">
             {normalizedQuery
-              ? 'Nothing matches that filter.'
+              ? t('Nothing matches that filter.', 'Rien ne correspond à ce filtre.')
               : documentScope
-                ? 'No codes used in this document yet.'
-                : 'No codes or clusters yet.'}
+                ? t('No codes used in this document yet.', 'Aucun code utilisé dans ce document pour l’instant.')
+                : t('No codes or clusters yet.', 'Aucun code ni aucun cluster pour l’instant.')}
           </p>
         )}
         {mergedRoots.length > 0 && !normalizedQuery && (
           <p className="mb-1 px-1 text-[10px] text-slate-400">
-            Drag a code onto a cluster to group it, or onto another code to nest it — drop here to move it back
-            out. Clusters made here show up on the board, and vice versa.
+            {t(
+              'Drag a code onto a cluster to group it, or onto another code to nest it — drop here to move it back out. Clusters made here show up on the board, and vice versa.',
+              'Glissez un code sur un cluster pour l’y regrouper, ou sur un autre code pour l’y imbriquer — déposez-le ici pour l’en sortir. Les clusters créés ici apparaissent sur le tableau, et inversement.'
+            )}
           </p>
         )}
         {mergedRoots.map((entry) =>
@@ -307,6 +355,7 @@ interface CodeRowProps {
 }
 
 function CodeRow({ node, depth, allCodes, sourceClusterId }: CodeRowProps): JSX.Element {
+  const t = useT()
   const renameCode = useProjectStore((s) => s.renameCode)
   const setCodeColor = useProjectStore((s) => s.setCodeColor)
   const setCodeDefinition = useProjectStore((s) => s.setCodeDefinition)
@@ -392,7 +441,7 @@ function CodeRow({ node, depth, allCodes, sourceClusterId }: CodeRowProps): JSX.
             className="h-4 w-4 flex-shrink-0 cursor-pointer border-0 bg-transparent p-0"
             value={node.color}
             onChange={(e) => setCodeColor(node.id, e.target.value)}
-            title="Change color"
+            title={t('Change color', 'Changer la couleur')}
           />
           <span className="rounded bg-slate-100 px-1 text-[10px] uppercase text-slate-500">
             {node.kind}
@@ -401,13 +450,13 @@ function CodeRow({ node, depth, allCodes, sourceClusterId }: CodeRowProps): JSX.
           <button
             className="flex-1 truncate text-left"
             onDoubleClick={() => setInspectedCodeId(node.id)}
-            title={`${node.name} (double-click for usage info, ✎ to rename)`}
+            title={`${node.name} ${t('(double-click for usage info, ✎ to rename)', '(double-clic pour les informations d’usage, ✎ pour renommer)')}`}
           >
             {node.name}
           </button>
           {isEditingName && (
             <RenameDialog
-              title="Rename code"
+              title={t('Rename code', 'Renommer le code')}
               initialName={node.name}
               onSave={(name) => renameCode(node.id, name)}
               onClose={() => setIsEditingName(false)}
@@ -419,36 +468,36 @@ function CodeRow({ node, depth, allCodes, sourceClusterId }: CodeRowProps): JSX.
               {activeSpan && (
                 <button
                   className="rounded border border-slate-300 px-1 text-[10px] hover:bg-slate-100"
-                  title="Apply to the active span"
+                  title={t('Apply to the active span', 'Appliquer au passage sélectionné')}
                   onClick={() =>
                     applyCodeToSelection(activeSpan.documentId, activeSpan.start, activeSpan.end, activeSpan.text, node.id)
                   }
                 >
-                  Apply
+                  {t('Apply', 'Appliquer')}
                 </button>
               )}
               <button
                 className="rounded border border-slate-300 px-1 text-[10px] hover:bg-slate-100"
-                title="Rename"
+                title={t('Rename', 'Renommer')}
                 onClick={() => setIsEditingName(true)}
               >
                 ✎
               </button>
               <button
                 className="rounded border border-slate-300 px-1 text-[10px] hover:bg-slate-100"
-                title="Edit definition"
+                title={t('Edit definition', 'Modifier la définition')}
                 onClick={() => {
                   setDefinitionDraft(node.definition)
                   setIsEditingDefinition((v) => !v)
                 }}
               >
-                Def
+                {t('Def', 'Déf.')}
               </button>
               {allCodes.length > 1 && (
                 <select
                   className="rounded border border-slate-300 text-[10px]"
                   defaultValue=""
-                  title="Merge into…"
+                  title={t('Merge into…', 'Fusionner avec…')}
                   onFocus={() => setIsMergeListFocused(true)}
                   onBlur={() => setIsMergeListFocused(false)}
                   onChange={(e) => {
@@ -456,7 +505,7 @@ function CodeRow({ node, depth, allCodes, sourceClusterId }: CodeRowProps): JSX.
                   }}
                 >
                   <option value="" disabled>
-                    Merge into…
+                    {t('Merge into…', 'Fusionner avec…')}
                   </option>
                   {allCodes
                     .filter((c) => c.id !== node.id)
@@ -470,24 +519,24 @@ function CodeRow({ node, depth, allCodes, sourceClusterId }: CodeRowProps): JSX.
               {sourceClusterId && (
                 <button
                   className="rounded border border-slate-300 px-1 text-[10px] hover:bg-slate-100"
-                  title="Remove from this cluster"
+                  title={t('Remove from this cluster', 'Retirer de ce cluster')}
                   onClick={() => removeCodeFromCategory(sourceClusterId, node.id)}
                 >
-                  Unfile
+                  {t('Unfile', 'Déclasser')}
                 </button>
               )}
               <button
                 className="rounded border border-slate-300 px-1 text-[10px] hover:bg-slate-100"
-                title="Show this code on the main board"
+                title={t('Show this code on the main board', 'Afficher ce code sur le tableau principal')}
                 onClick={() => showOnBoard('code', node.id)}
               >
-                Board
+                {t('Board', 'Tableau')}
               </button>
               <button
                 className="rounded border border-red-200 px-1 text-[10px] text-red-600 hover:bg-red-50"
                 onClick={() => setIsConfirmingDelete(true)}
               >
-                Delete
+                {t('Delete', 'Supprimer')}
               </button>
             </div>
           )}
@@ -495,7 +544,12 @@ function CodeRow({ node, depth, allCodes, sourceClusterId }: CodeRowProps): JSX.
 
         {isConfirmingDelete && (
           <div className="mt-1 flex items-center gap-1.5 rounded border border-red-200 bg-red-50 px-1.5 py-1 text-[10px]">
-            <span className="flex-1 text-slate-700">Delete &quot;{node.name}&quot;? Codings using it will be removed.</span>
+            <span className="flex-1 text-slate-700">
+              {t(
+                `Delete "${node.name}"? Codings using it will be removed.`,
+                `Supprimer « ${node.name} » ? Les codages qui l’utilisent seront retirés.`
+              )}
+            </span>
             <button
               className="flex-shrink-0 rounded bg-red-600 px-1.5 py-0.5 font-medium text-white hover:bg-red-500"
               onClick={() => {
@@ -503,13 +557,13 @@ function CodeRow({ node, depth, allCodes, sourceClusterId }: CodeRowProps): JSX.
                 setIsConfirmingDelete(false)
               }}
             >
-              Delete
+              {t('Delete', 'Supprimer')}
             </button>
             <button
               className="flex-shrink-0 rounded border border-slate-300 px-1.5 py-0.5 hover:bg-slate-100"
               onClick={() => setIsConfirmingDelete(false)}
             >
-              Cancel
+              {t('Cancel', 'Annuler')}
             </button>
           </div>
         )}
@@ -519,7 +573,7 @@ function CodeRow({ node, depth, allCodes, sourceClusterId }: CodeRowProps): JSX.
             autoFocus
             className="mt-1 w-full rounded border border-slate-300 p-1 text-xs"
             rows={2}
-            placeholder="Definition…"
+            placeholder={t('Definition…', 'Définition…')}
             value={definitionDraft}
             onChange={(e) => setDefinitionDraft(e.target.value)}
             onBlur={commitDefinition}
@@ -567,6 +621,7 @@ function ClusterRow({
   searchQuery,
   scopeCodeIds
 }: ClusterRowProps): JSX.Element {
+  const t = useT()
   const addCodeToCategory = useProjectStore((s) => s.addCodeToCategoryAndReflowBoard)
   const removeCodeFromCategory = useProjectStore((s) => s.removeCodeFromCategoryAndReflowBoard)
 
@@ -602,9 +657,12 @@ function ClusterRow({
       depth={depth}
       memberKind="code"
       isEmpty={memberCodeNodes.length === 0 && node.children.length === 0}
-      emptyPlaceholder="Drag a code onto this row to file it here."
+      emptyPlaceholder={t('Drag a code onto this row to file it here.', 'Glissez un code sur cette ligne pour l’y classer.')}
       otherMemberCount={otherMemberCount}
-      otherMemberTooltip="Notes/quotes filed here — manage in Analysis > Clusters"
+      otherMemberTooltip={t(
+        'Notes/quotes filed here — manage in Analysis > Clusters',
+        'Notes et extraits classés ici — à gérer dans Analyse > Clusters'
+      )}
       onAddMember={addCodeToCategory}
       onRemoveMember={removeCodeFromCategory}
     >
@@ -632,6 +690,7 @@ function ClusterRow({
  * a new code or removing one updates this list immediately without
  * needing to re-click the passage. */
 function InspectedCodings(): JSX.Element | null {
+  const t = useT()
   const data = useProjectStore((s) => s.data)
   const removeCoding = useProjectStore((s) => s.removeCoding)
   const activeSpan = useWorkspaceUiStore((s) => s.activeSpan)
@@ -652,7 +711,7 @@ function InspectedCodings(): JSX.Element | null {
 
   return (
     <div className="max-h-56 overflow-auto border-t border-slate-200 bg-slate-50 p-3">
-      <h3 className="mb-1 text-xs font-semibold text-slate-600">Already on this passage</h3>
+      <h3 className="mb-1 text-xs font-semibold text-slate-600">{t('Already on this passage', 'Déjà sur ce passage')}</h3>
       <ul className="space-y-1">
         {items.map(({ coding, code }) => (
           <li key={coding.id} className="flex items-center justify-between gap-2 text-xs">
@@ -661,10 +720,10 @@ function InspectedCodings(): JSX.Element | null {
                 className="inline-block h-2.5 w-2.5 flex-shrink-0 rounded-full"
                 style={{ backgroundColor: code?.color ?? '#999' }}
               />
-              {code?.name ?? '(deleted code)'}
+              {code?.name ?? t('(deleted code)', '(code supprimé)')}
             </span>
             <button className="flex-shrink-0 text-red-500 hover:underline" onClick={() => removeCoding(coding.id)}>
-              Remove
+              {t('Remove', 'Retirer')}
             </button>
           </li>
         ))}

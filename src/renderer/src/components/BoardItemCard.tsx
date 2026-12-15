@@ -3,6 +3,7 @@ import { useProjectStore } from '../store/projectStore'
 import { useWorkspaceUiStore } from '../store/workspaceUiStore'
 import { describeBoardItem, MEMBER_CARD_HEIGHT, MEMBER_CARD_WIDTH } from '@shared/boardOps'
 import type { BoardItem } from '@shared/types'
+import { useT } from '../lib/i18n'
 
 // Single source of truth for a card's rendered size lives in boardOps.ts —
 // the cluster auto-layout there needs to know it too, to stack member
@@ -45,6 +46,7 @@ function BoardItemCard({
   const setInspectedCodeId = useWorkspaceUiStore((s) => s.setInspectedCodeId)
   const setInspectedNoteId = useWorkspaceUiStore((s) => s.setInspectedNoteId)
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false)
+  const t = useT()
 
   if (!data) return null
   const description = describeBoardItem(data, item)
@@ -141,11 +143,22 @@ function BoardItemCard({
               style={{ backgroundColor: description.color }}
             />
           )}
-          {description.sublabel}
+          {description.sublabel === 'quote'
+            ? t('quote', 'extrait')
+            : description.sublabel === 'note'
+              ? t('note', 'note')
+              : description.sublabel}
         </span>
         <button
           className="board-export-hide hidden flex-shrink-0 text-slate-300 hover:text-red-500 group-hover:block"
-          title={isDeleteFromProject ? `Delete this ${item.refType} from the whole project` : 'Remove from board'}
+          title={
+            isDeleteFromProject
+              ? t(
+                  `Delete this ${item.refType} from the whole project`,
+                  item.refType === 'note' ? 'Supprimer cette note de tout le projet' : 'Supprimer ce code de tout le projet'
+                )
+              : t('Remove from board', 'Retirer du tableau')
+          }
           onMouseDown={(e) => e.stopPropagation()}
           onClick={() => {
             if (isDeleteFromProject) setIsConfirmingDelete(true)
@@ -163,15 +176,17 @@ function BoardItemCard({
           onMouseDown={(e) => e.stopPropagation()}
         >
           <p className="mb-1.5">
-            Delete &quot;{description.label}&quot; ({item.refType}) from the whole project? This also removes every
-            place it's coded/filed, not just this board.
+            {t(
+              `Delete "${description.label}" (${item.refType}) from the whole project? This also removes every place it's coded/filed, not just this board.`,
+              `Supprimer « ${description.label} » (${item.refType}) de tout le projet ? Tous ses codages et classements disparaissent aussi, pas seulement sur ce tableau.`
+            )}
           </p>
           <div className="flex justify-end gap-1.5">
             <button
               className="rounded border border-slate-300 bg-white px-1.5 py-0.5 text-slate-600 hover:bg-slate-100"
               onClick={() => setIsConfirmingDelete(false)}
             >
-              Cancel
+              {t('Cancel', 'Annuler')}
             </button>
             <button
               className="rounded bg-red-600 px-1.5 py-0.5 font-medium text-white hover:bg-red-500"
@@ -181,7 +196,7 @@ function BoardItemCard({
                 setIsConfirmingDelete(false)
               }}
             >
-              Delete
+              {t('Delete', 'Supprimer')}
             </button>
           </div>
         </div>

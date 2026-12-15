@@ -9,6 +9,24 @@
 import type { CategoryRecord, NoteRecord, ProjectData } from '@shared/types'
 import { getCases, getClusterPassages } from '@shared/comparison'
 
+/** A question's wording folded for comparison: accents, case, spacing and
+ * final punctuation don't make two questions different. */
+export function foldQuestion(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[\s?.!:;,«»"“”'’‘]+/g, ' ')
+    .trim()
+}
+
+/** The question-cluster a note's question names, if any. */
+export function matchingQuestion(data: ProjectData, question: string | null | undefined): CategoryRecord | null {
+  const folded = foldQuestion(question ?? '')
+  if (!folded) return null
+  return data.categories.find((c) => c.kind === 'question' && foldQuestion(c.name) === folded) ?? null
+}
+
 export interface CanevasQuestion {
   cluster: CategoryRecord
   depth: number

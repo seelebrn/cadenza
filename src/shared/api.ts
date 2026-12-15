@@ -27,7 +27,7 @@ export interface RestoreBackupResult {
 /** The renderer-facing surface exposed via contextBridge as `window.api`. */
 export interface CadenzaApi {
   project: {
-    create: (name: string) => Promise<ProjectData>
+    create: (name: string, method?: 'thematic' | 'ipa' | 'aqa' | 'free') => Promise<ProjectData>
     openDialog: () => Promise<OpenProjectResult | null>
     openPath: (filePath: string) => Promise<OpenProjectResult>
     /** Saves to filePath; if null, falls back to a save-as dialog. Null return = user canceled. */
@@ -61,6 +61,8 @@ export interface CadenzaApi {
   app: {
     /** The running build, for feedback reports. */
     info: () => Promise<{ version: string; platform: string; arch: string }>
+    /** The interface's language, for the main process's dialogs. */
+    setLanguage: (language: 'fr' | 'en') => void
   }
   document: {
     /** Opens a native file picker (.docx/.odt/.txt) and imports the chosen file. Null = user canceled. */

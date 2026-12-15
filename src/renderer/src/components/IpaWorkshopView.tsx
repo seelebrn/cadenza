@@ -6,6 +6,8 @@ import { getClusterPassages } from '@shared/comparison'
 import type { CategoryRecord, NoteRecord } from '@shared/types'
 import { belowHalf, buildIpaWorkshop, WORKSHOP_MEMO_TAG, type WorkshopGet, type WorkshopPet } from '../lib/ipaWorkshop'
 import RenameDialog from './RenameDialog'
+import { plural, useLanguage, useT } from '../lib/i18n'
+import { STATEMENT_CATEGORY_COLOR, STATEMENT_CATEGORY_NAME, statementCategory } from '@shared/ipaStatements'
 
 // Analysis → PETs → GETs: step 7 of IPA (Smith, Flowers & Larkin, 2022).
 // Each participant's personal experiential themes in a column of their own,
@@ -22,11 +24,15 @@ const GET_PALETTE = ['#2563eb', '#16a34a', '#ea580c', '#9333ea', '#0891b2', '#db
 function IpaWorkshopView(): JSX.Element | null {
   const data = useProjectStore((s) => s.data)
   const createCategory = useProjectStore((s) => s.createCategory)
+  const createFolder = useProjectStore((s) => s.createFolder)
   const setCategoryGroupTheme = useProjectStore((s) => s.setCategoryGroupTheme)
   const reparentCategory = useProjectStore((s) => s.reparentCategoryAndReflowBoard)
   const withBatch = useProjectStore((s) => s.withBatch)
+  const addNoteCategory = useProjectStore((s) => s.addNoteCategory)
   const [newGetName, setNewGetName] = useState('')
   const [showGeneralMemo, setShowGeneralMemo] = useState(false)
+  const t = useT()
+  const language = useLanguage()
 
   const workshop = useMemo(() => (data ? buildIpaWorkshop(data) : null), [data])
   if (!data || !workshop) return null
@@ -61,30 +67,48 @@ function IpaWorkshopView(): JSX.Element | null {
     <div className="flex h-full flex-col overflow-hidden">
       <div className="flex flex-wrap items-start gap-x-6 gap-y-1 border-b border-slate-200 px-4 py-2 text-xs text-slate-500">
         <p className="max-w-3xl">
-          Step 7 of IPA (Smith, Flowers & Larkin, 2022): look across each participant&apos;s personal experiential
-          themes (PETs) and gather the ones that echo each other into group experiential themes (GETs) — drag a PET
-          onto a GET. A PET is a cluster whose passages all come from one interview; unfold it to look at its
-          statements again.
+          {t(
+            "Step 7 of IPA (Smith, Flowers & Larkin, 2022): look across each participant's personal experiential themes (PETs) and gather the ones that echo each other into group experiential themes (GETs) — drag a PET onto a GET. A PET is a cluster whose passages all come from one interview; unfold it to look at its statements again.",
+            "Étape 7 de l'IPA (Smith, Flowers & Larkin, 2022) : parcourez les thèmes expérientiels personnels (TEP) de chaque participant et rassemblez ceux qui se font écho en thèmes expérientiels de groupe (TEG) — glissez un TEP sur un TEG. Un TEP est un cluster dont tous les passages viennent d'un même entretien ; dépliez-le pour revoir ses énoncés."
+          )}
         </p>
         <span className="ml-auto whitespace-nowrap">
-          {petCount} PET{petCount === 1 ? '' : 's'} · {gatheredCount} gathered · {workshop.gets.length} GET
-          {workshop.gets.length === 1 ? '' : 's'}
+          {language === 'fr'
+            ? `${plural(language, petCount, 'TEP', 'TEP')} · ${plural(language, gatheredCount, 'rassemblé', 'rassemblés')} · ${plural(language, workshop.gets.length, 'TEG', 'TEG')}`
+            : `${petCount} PET${petCount === 1 ? '' : 's'} · ${gatheredCount} gathered · ${workshop.gets.length} GET${workshop.gets.length === 1 ? '' : 's'}`}
         </span>
+        {!statementCategory(data) && (
+          <button
+            className="whitespace-nowrap text-slate-600 hover:underline"
+            title={t(
+              'A note type for experiential statements: double-click a passage › Write an experiential statement, drawn from its exploratory notes',
+              'Un type de note pour les énoncés expérientiels : double-cliquez sur un passage › Écrire un énoncé expérientiel, tiré de ses notes exploratoires'
+            )}
+            onClick={() => addNoteCategory(STATEMENT_CATEGORY_NAME, STATEMENT_CATEGORY_COLOR)}
+          >
+            {t(`Add the “${STATEMENT_CATEGORY_NAME}” note type`, `Ajouter le type de note « ${STATEMENT_CATEGORY_NAME} »`)}
+          </button>
+        )}
         <button className="whitespace-nowrap text-slate-600 hover:underline" onClick={() => setShowGeneralMemo((v) => !v)}>
-          {showGeneralMemo ? 'Hide the workshop memo' : 'Workshop memo'}
+          {showGeneralMemo
+            ? t('Hide the workshop memo', "Masquer le mémo de l'atelier")
+            : t('Workshop memo', "Mémo de l'atelier")}
         </button>
       </div>
       {showGeneralMemo && (
         <div className="border-b border-slate-200 bg-amber-50/50 px-4 py-2">
           <MemoField
             target={{ kind: 'project' }}
-            placeholder="How the cross-case analysis went: what you gathered and why, what you left apart, what surprised you…"
+            placeholder={t(
+              'How the cross-case analysis went: what you gathered and why, what you left apart, what surprised you…',
+              "Comment s'est déroulée l'analyse entre les cas : ce que vous avez rassemblé et pourquoi, ce que vous avez laissé de côté, ce qui vous a surpris…"
+            )}
           />
         </div>
       )}
 
       {participantCount === 0 ? (
-        <p className="p-6 text-center text-sm text-slate-400">Import the interviews first.</p>
+        <p className="p-6 text-center text-sm text-slate-400">{t('Import the interviews first.', "Importez d'abord les entretiens.")}</p>
       ) : (
         <div className="flex flex-1 overflow-hidden">
           <div className="flex flex-1 gap-3 overflow-auto p-3">
@@ -94,6 +118,16 @@ function IpaWorkshopView(): JSX.Element | null {
                 shortName={c.shortName}
                 title={c.title}
                 pets={c.pets}
+                folderName={c.folderId ? data.categories.find((x) => x.id === c.folderId)?.name ?? null : null}
+                onCreateFolder={() => {
+                  // A cluster named after the participant, holding their PETs not
+                  // yet gathered into a group theme.
+                  withBatch(() => {
+                    const folderId = createFolder(c.documentId, c.shortName, '#64748b')
+                    if (!folderId) return
+                    for (const pet of c.pets) if (!pet.getId && !pet.cluster.parentCategoryId) reparentCategory(pet.cluster.id, folderId)
+                  })
+                }}
                 getName={(id) => getById.get(id)?.cluster.name ?? ''}
                 onDropPet={(petId) => {
                   const pet = c.pets.find((p) => p.cluster.id === petId)
@@ -107,7 +141,7 @@ function IpaWorkshopView(): JSX.Element | null {
             <div className="flex gap-2 border-b border-slate-200 p-3">
               <input
                 className="min-w-0 flex-1 rounded border border-slate-300 px-2 py-1 text-sm"
-                placeholder="New group theme…"
+                placeholder={t('New group theme…', 'Nouveau thème de groupe…')}
                 value={newGetName}
                 onChange={(e) => setNewGetName(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && createGet()}
@@ -117,13 +151,16 @@ function IpaWorkshopView(): JSX.Element | null {
                 disabled={!newGetName.trim()}
                 onClick={createGet}
               >
-                Add
+                {t('Add', 'Ajouter')}
               </button>
             </div>
             <div className="flex-1 space-y-3 overflow-y-auto p-3">
               {workshop.gets.length === 0 && (
                 <p className="text-center text-xs text-slate-400">
-                  Name a first group theme above, then drag onto it the PETs that belong together.
+                  {t(
+                    'Name a first group theme above, then drag onto it the PETs that belong together.',
+                    'Nommez un premier thème de groupe ci-dessus, puis glissez-y les TEP qui vont ensemble.'
+                  )}
                 </p>
               )}
               {workshop.gets.map((get) => (
@@ -152,16 +189,22 @@ function CaseColumn({
   shortName,
   title,
   pets,
+  folderName,
+  onCreateFolder,
   getName,
   onDropPet
 }: {
   shortName: string
   title: string
   pets: WorkshopPet[]
+  folderName: string | null
+  onCreateFolder: () => void
   getName: (getId: string) => string
   onDropPet: (petId: string) => void
 }): JSX.Element {
   const [isOver, setIsOver] = useState(false)
+  const t = useT()
+  const language = useLanguage()
   const loose = pets.filter((p) => !p.getId).length
   return (
     <div
@@ -181,14 +224,36 @@ function CaseColumn({
       <div className="border-b border-slate-200 px-3 py-2" title={title}>
         <p className="font-semibold text-slate-800">{shortName}</p>
         <p className="text-[11px] text-slate-400">
-          {pets.length} PET{pets.length === 1 ? '' : 's'}
-          {pets.length > 0 && ` · ${loose} not gathered yet`}
+          {language === 'fr' ? plural(language, pets.length, 'TEP', 'TEP') : `${pets.length} PET${pets.length === 1 ? '' : 's'}`}
+          {pets.length > 0 &&
+            (language === 'fr'
+              ? ` · ${plural(language, loose, 'pas encore rassemblé', 'pas encore rassemblés')}`
+              : ` · ${loose} not gathered yet`)}
         </p>
+        {folderName ? (
+          <p className="text-[11px] text-slate-400" title={t("This participant's folder cluster", 'Le cluster-dossier de ce participant')}>
+            {t('Folder', 'Dossier')} : {folderName}
+          </p>
+        ) : (
+          <button
+            className="text-[11px] text-slate-500 hover:text-slate-800 hover:underline"
+            title={t(
+              `A cluster named “${shortName}”, holding this participant's personal themes not yet gathered — to keep them together in the Codes and Notes trees and on the board`,
+              `Un cluster nommé « ${shortName} », qui range les thèmes personnels de ce participant pas encore rassemblés — pour les garder ensemble dans les arbres Codes et Notes et sur le tableau`
+            )}
+            onClick={onCreateFolder}
+          >
+            + {t('Create their folder', 'Créer son dossier')}
+          </button>
+        )}
       </div>
       <div className="flex-1 space-y-2 overflow-y-auto p-2">
         {pets.length === 0 && (
           <p className="p-2 text-xs text-slate-400">
-            No PET yet: cluster this participant&apos;s statements (codes or notes) into themes first.
+            {t(
+              "No PET yet: cluster this participant's statements (codes or notes) into themes first.",
+              "Pas encore de TEP : regroupez d'abord en thèmes les énoncés (codes ou notes) de ce participant."
+            )}
           </p>
         )}
         {pets.map((pet) => (
@@ -201,6 +266,8 @@ function CaseColumn({
 
 function PetCard({ pet, getName }: { pet: WorkshopPet; getName: string | null }): JSX.Element {
   const [open, setOpen] = useState(false)
+  const t = useT()
+  const language = useLanguage()
   return (
     <div
       className={`rounded border bg-white text-xs shadow-sm ${getName ? 'border-slate-200 opacity-60' : 'border-slate-300'}`}
@@ -210,15 +277,16 @@ function PetCard({ pet, getName }: { pet: WorkshopPet; getName: string | null })
         e.dataTransfer.setData(PET_MIME, pet.cluster.id)
         e.dataTransfer.effectAllowed = 'move'
       }}
-      title="Drag onto a group theme"
+      title={t('Drag onto a group theme', 'Glissez sur un thème de groupe')}
     >
       <button className="flex w-full items-start gap-1 px-2 py-1.5 text-left" onClick={() => setOpen((v) => !v)}>
         <span className="mt-0.5 text-slate-400">{open ? '▾' : '▸'}</span>
         <span className="min-w-0 flex-1">
           <span className="block font-medium text-slate-800">{pet.cluster.name}</span>
           <span className="block text-[11px] text-slate-400">
-            {pet.statementCount} statement{pet.statementCount === 1 ? '' : 's'} · {pet.passageCount} passage
-            {pet.passageCount === 1 ? '' : 's'}
+            {language === 'fr'
+              ? `${plural(language, pet.statementCount, 'énoncé', 'énoncés')} · ${plural(language, pet.passageCount, 'passage', 'passages')}`
+              : `${pet.statementCount} statement${pet.statementCount === 1 ? '' : 's'} · ${pet.passageCount} passage${pet.passageCount === 1 ? '' : 's'}`}
           </span>
           {getName && <span className="mt-0.5 block text-[11px] font-medium text-slate-500">→ {getName}</span>}
         </span>
@@ -233,6 +301,7 @@ function PetCard({ pet, getName }: { pet: WorkshopPet; getName: string | null })
 function PetDetail({ cluster }: { cluster: CategoryRecord }): JSX.Element | null {
   const data = useProjectStore((s) => s.data)
   const goToPassage = useWorkspaceUiStore((s) => s.goToPassage)
+  const t = useT()
   if (!data) return null
   const codeName = new Map(data.codes.map((c) => [c.id, c.name]))
   const noteText = new Map(data.notes.map((n) => [n.id, (n.question?.trim() || n.answer.trim()).replace(/\s+/g, ' ')]))
@@ -262,7 +331,7 @@ function PetDetail({ cluster }: { cluster: CategoryRecord }): JSX.Element | null
                   <li key={p.segment.id}>
                     <button
                       className="block w-full rounded px-1 text-left hover:bg-slate-50"
-                      title="Go to the passage"
+                      title={t('Go to the passage', 'Aller au passage')}
                       onClick={() =>
                         goToPassage({
                           documentId: p.documentId,
@@ -303,6 +372,7 @@ function GetCard({
   const [isOver, setIsOver] = useState(false)
   const [isRenaming, setIsRenaming] = useState(false)
   const [showMemo, setShowMemo] = useState(false)
+  const t = useT()
   const contributors = get.documentIds.length
   const few = belowHalf(contributors, cases.length)
   return (
@@ -324,18 +394,18 @@ function GetCard({
       <div className="flex items-start gap-2">
         <button
           className="min-w-0 flex-1 text-left text-sm font-semibold text-slate-800"
-          title="Double-click to rename"
+          title={t('Double-click to rename', 'Double-cliquez pour renommer')}
           onDoubleClick={() => setIsRenaming(true)}
         >
           {get.cluster.name}
         </button>
-        <span className="whitespace-nowrap text-slate-500" title="Participants with passages in this theme">
+        <span className="whitespace-nowrap text-slate-500" title={t('Participants with passages in this theme', 'Participants ayant des passages dans ce thème')}>
           {contributors}/{cases.length}
         </span>
       </div>
       {isRenaming && (
         <RenameDialog
-          title="Rename group theme"
+          title={t('Rename group theme', 'Renommer le thème de groupe')}
           initialName={get.cluster.name}
           onSave={(name) => renameCategory(get.cluster.id, name)}
           onClose={() => setIsRenaming(false)}
@@ -356,14 +426,16 @@ function GetCard({
       </div>
       {few && contributors > 0 && (
         <p className="mt-1 text-[11px] text-amber-700">
-          Fewer than half the participants. Smith et al. suggest at least half for a GET in larger samples, as a rule
-          of thumb, not a rule: keep it if it matters.
+          {t(
+            'Fewer than half the participants. Smith et al. suggest at least half for a GET in larger samples, as a rule of thumb, not a rule: keep it if it matters.',
+            "Moins de la moitié des participants. Smith et al. suggèrent au moins la moitié pour un TEG dans les échantillons plus larges, à titre indicatif et non comme une règle : gardez-le s'il compte."
+          )}
         </p>
       )}
       <ul className="mt-2 space-y-1">
         {get.pets.length === 0 && (
           <li className="rounded border border-dashed border-slate-300 px-2 py-2 text-center text-slate-400">
-            Drop PETs here
+            {t('Drop PETs here', 'Déposez des TEP ici')}
           </li>
         )}
         {get.pets.map((pet) => (
@@ -374,7 +446,7 @@ function GetCard({
             </span>
             <button
               className="flex-shrink-0 text-slate-400 hover:text-red-600"
-              title="Take this PET out of the group theme"
+              title={t('Take this PET out of the group theme', 'Retirer ce TEP du thème de groupe')}
               onClick={() => onRelease(pet)}
             >
               ×
@@ -383,12 +455,15 @@ function GetCard({
         ))}
       </ul>
       <button className="mt-1.5 text-[11px] text-slate-500 hover:underline" onClick={() => setShowMemo((v) => !v)}>
-        {showMemo ? 'Hide memo' : 'Memo'}
+        {showMemo ? t('Hide memo', 'Masquer le mémo') : t('Memo', 'Mémo')}
       </button>
       {showMemo && (
         <MemoField
           target={{ kind: 'category', categoryId: get.cluster.id }}
-          placeholder="Why these PETs belong together; where the participants converge, and where each one differs…"
+          placeholder={t(
+            'Why these PETs belong together; where the participants converge, and where each one differs…',
+            'Pourquoi ces TEP vont ensemble ; où les participants convergent, et où chacun diffère…'
+          )}
         />
       )}
     </div>

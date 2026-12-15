@@ -156,11 +156,12 @@ function codePath(data: ProjectData, codeId: string): string {
 /** One row per passage: document, the document's case attributes (one
  * column each), the passage, its codes, the clusters those codes are filed
  * in, and the notes written on it. */
-export function buildPassageSheet(data: ProjectData, results: PassageResult[]): Sheet {
+export function buildPassageSheet(data: ProjectData, results: PassageResult[], language: 'en' | 'fr' = 'en'): Sheet {
+  const fr = language === 'fr'
   const attributeNames: string[] = []
   for (const d of data.documents) for (const name of Object.keys(d.attributes)) if (!attributeNames.includes(name)) attributeNames.push(name)
   const documentById = new Map(data.documents.map((d) => [d.id, d]))
-  const header = ['Document', ...attributeNames, 'Passage', 'Codes', 'Clusters', 'Notes']
+  const header = ['Document', ...attributeNames, fr ? 'Extrait' : 'Passage', 'Codes', 'Clusters', 'Notes']
   const rows: Cell[][] = results.map((r) => {
     const document = documentById.get(r.documentId)
     const clusters = data.categories.filter((c) => c.codeIds.some((id) => r.codeIds.includes(id))).map((c) => c.name)
@@ -178,7 +179,7 @@ export function buildPassageSheet(data: ProjectData, results: PassageResult[]): 
   })
   const passageColumn = 1 + attributeNames.length
   return {
-    name: 'Passages',
+    name: fr ? 'Extraits' : 'Passages',
     rows: [header, ...rows],
     columnWidths: [24, ...attributeNames.map(() => 14), 70, 30, 24, 40],
     wrapColumns: [passageColumn, passageColumn + 1, passageColumn + 2, passageColumn + 3]
@@ -187,29 +188,36 @@ export function buildPassageSheet(data: ProjectData, results: PassageResult[]): 
 
 /** A second tab saying what the table holds — which project, when, and the
  * query behind it — so a file passed around still says what it is. */
-export function buildQuerySheet(data: ProjectData, query: PassageQuery, count: number, exportedAt: string): Sheet {
+export function buildQuerySheet(
+  data: ProjectData,
+  query: PassageQuery,
+  count: number,
+  exportedAt: string,
+  language: 'en' | 'fr' = 'en'
+): Sheet {
+  const l = (en: string, frText: string): string => (language === 'fr' ? frText : en)
   const names = (ids: string[]): string => ids.map((id) => codePath(data, id)).join('; ')
   const titles = query.documentIds.map((id) => data.documents.find((d) => d.id === id)?.title ?? '?').join('; ')
   const attributes = Object.entries(query.attributes)
     .filter(([, values]) => values.length)
-    .map(([name, values]) => `${name}: ${values.join(' or ')}`)
+    .map(([name, values]) => `${name}${l(': ', ' : ')}${values.join(l(' or ', ' ou '))}`)
     .join('; ')
   const rows: Cell[][] = [
-    ['Project', data.name],
-    ['Exported', exportedAt],
+    [l('Project', 'Projet'), data.name],
+    [l('Exported', 'Exporté le'), exportedAt],
     [
       'Codes',
       query.codeIds.length === 0
-        ? 'Every coded passage'
+        ? l('Every coded passage', 'Tous les passages codés')
         : query.codeIds.length === 1
           ? names(query.codeIds)
-          : `${query.match === 'all' ? 'All of' : 'Any of'}: ${names(query.codeIds)}`
+          : `${query.match === 'all' ? l('All of', 'Tous') : l('Any of', 'Au moins un de')}${l(': ', ' : ')}${names(query.codeIds)}`
     ],
-    ['Sub-codes', query.includeDescendants ? 'Included' : 'Not included'],
-    ['Except where', query.excludeCodeIds.length ? names(query.excludeCodeIds) : '—'],
-    ['Documents', titles || 'All'],
-    ['Case attributes', attributes || '—'],
-    ['Passages', count]
+    [l('Sub-codes', 'Sous-codes'), query.includeDescendants ? l('Included', 'Inclus') : l('Not included', 'Non inclus')],
+    [l('Except where', 'Sauf'), query.excludeCodeIds.length ? names(query.excludeCodeIds) : '—'],
+    ['Documents', titles || l('All', 'Tous')],
+    [l('Case attributes', 'Attributs de cas'), attributes || '—'],
+    [l('Passages', 'Passages'), count]
   ]
-  return { name: 'Query', rows, columnWidths: [18, 80], wrapColumns: [1], table: false }
+  return { name: l('Query', 'Requête'), rows, columnWidths: [18, 80], wrapColumns: [1], table: false }
 }

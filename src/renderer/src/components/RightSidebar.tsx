@@ -1,12 +1,18 @@
 import { useEffect, useState } from 'react'
+import { useFeatures } from '../lib/methods'
 import { useProjectStore } from '../store/projectStore'
 import { useWorkspaceUiStore } from '../store/workspaceUiStore'
 import CodebookPanel from './CodebookPanel'
 import { RIGHT_PANEL_FLOOR, RIGHT_PANEL_SHARE, useWindowWidth } from '../lib/useWindowWidth'
 import NotesPanel from './NotesPanel'
+import { useT } from '../lib/i18n'
 
 function RightSidebar(): JSX.Element {
-  const activeTab = useWorkspaceUiStore((s) => s.activeSidebarTab)
+  const t = useT()
+  const chosenTab = useWorkspaceUiStore((s) => s.activeSidebarTab)
+  // IPA works with notes only: no Codes panel.
+  const features = useFeatures()
+  const activeTab = features.codes ? chosenTab : 'notes'
   const setActiveTab = useWorkspaceUiStore((s) => s.setActiveSidebarTab)
   const sidebarWidth = useWorkspaceUiStore((s) => s.sidebarWidth)
   const setSidebarWidth = useWorkspaceUiStore((s) => s.setSidebarWidth)
@@ -99,21 +105,23 @@ function RightSidebar(): JSX.Element {
 
   const tabButtons = (
     <>
-      <button
-        className={`min-w-0 flex-1 px-2 py-2 text-sm font-medium ${
-          activeTab === 'codes' ? 'border-b-2 border-slate-900 text-slate-900' : 'text-slate-400 hover:text-slate-600'
-        }`}
-        onClick={() => setActiveTab('codes')}
-      >
-        Codes &amp; items
-      </button>
+      {features.codes && (
+        <button
+          className={`min-w-0 flex-1 px-2 py-2 text-sm font-medium ${
+            activeTab === 'codes' ? 'border-b-2 border-slate-900 text-slate-900' : 'text-slate-400 hover:text-slate-600'
+          }`}
+          onClick={() => setActiveTab('codes')}
+        >
+          {t('Codes & items', 'Codes et items')}
+        </button>
+      )}
       <button
         className={`min-w-0 flex-1 px-2 py-2 text-sm font-medium ${
           activeTab === 'notes' ? 'border-b-2 border-slate-900 text-slate-900' : 'text-slate-400 hover:text-slate-600'
         }`}
         onClick={() => setActiveTab('notes')}
       >
-        Notes
+        {t('Notes', 'Notes')}
       </button>
     </>
   )
@@ -133,7 +141,7 @@ function RightSidebar(): JSX.Element {
       >
         <div
           className="flex flex-shrink-0 cursor-move select-none items-center justify-between border-b border-slate-200 bg-slate-100 px-2 py-1"
-          title="Drag to move"
+          title={t('Drag to move', 'Glisser pour déplacer')}
           onMouseDown={(e) => {
             if (e.button !== 0) return
             setMoveDrag({ mouseX: e.clientX, mouseY: e.clientY, startX: floatPosition.x, startY: floatPosition.y })
@@ -144,14 +152,14 @@ function RightSidebar(): JSX.Element {
           // (or racing) this drag, leaving the move uncommitted.
           onDragStart={(e) => e.preventDefault()}
         >
-          <span className="truncate text-xs font-semibold text-slate-500">Codebook &amp; Notes</span>
+          <span className="truncate text-xs font-semibold text-slate-500">{t('Codebook & Notes', 'Codes et notes')}</span>
           <button
             className="flex-shrink-0 rounded border border-slate-300 bg-white px-2 py-0.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
             onMouseDown={(e) => e.stopPropagation()}
             onClick={() => setDocked(true)}
-            title="Dock back into the sidebar"
+            title={t('Dock back into the sidebar', 'Rattacher au panneau latéral')}
           >
-            Dock
+            {t('Dock', 'Rattacher')}
           </button>
         </div>
         <FileUnderClusterBar />
@@ -159,7 +167,7 @@ function RightSidebar(): JSX.Element {
         <div className="flex flex-1 flex-col overflow-hidden">{panelBody}</div>
         <div
           className="absolute bottom-0 right-0 h-3.5 w-3.5 cursor-nwse-resize"
-          title="Drag to resize"
+          title={t('Drag to resize', 'Glisser pour redimensionner')}
           onMouseDown={(e) => {
             if (e.button !== 0) return
             e.stopPropagation()
@@ -181,7 +189,7 @@ function RightSidebar(): JSX.Element {
     >
       <div
         className="absolute left-0 top-0 z-10 h-full w-1.5 -translate-x-1/2 cursor-col-resize hover:bg-blue-300"
-        title="Drag to resize"
+        title={t('Drag to resize', 'Glisser pour redimensionner')}
         onMouseDown={(e) => setWidthDragStartX(e.clientX)}
       />
 
@@ -192,9 +200,9 @@ function RightSidebar(): JSX.Element {
         <button
           className="flex-shrink-0 px-2 text-xs font-medium text-slate-400 hover:text-slate-600"
           onClick={() => setDocked(false)}
-          title="Undock into a floating, resizable panel"
+          title={t('Undock into a floating, resizable panel', 'Détacher en un panneau flottant et redimensionnable')}
         >
-          Undock
+          {t('Undock', 'Détacher')}
         </button>
       </div>
 
@@ -207,6 +215,7 @@ function RightSidebar(): JSX.Element {
  * of whether it's been coded/memoed, and regardless of which sidebar tab is
  * open, since it's about the span, not the tab. */
 function FileUnderClusterBar(): JSX.Element | null {
+  const t = useT()
   const data = useProjectStore((s) => s.data)
   const fileSpanUnderCategory = useProjectStore((s) => s.fileSpanUnderCategory)
   const activeSpan = useWorkspaceUiStore((s) => s.activeSpan)
@@ -217,14 +226,14 @@ function FileUnderClusterBar(): JSX.Element | null {
 
   return (
     <div className="flex items-center gap-1.5 border-b border-slate-200 bg-slate-50 px-3 py-1.5 text-xs">
-      <span className="flex-shrink-0 text-slate-500">File under:</span>
+      <span className="flex-shrink-0 text-slate-500">{t('File under:', 'Classer dans :')}</span>
       <select
         className="min-w-0 flex-1 rounded border border-slate-300 px-1 py-0.5"
         value={categoryId}
         onChange={(e) => setCategoryId(e.target.value)}
       >
         <option value="" disabled>
-          Choose cluster…
+          {t('Choose cluster…', 'Choisir un cluster…')}
         </option>
         {clusters.map((c) => (
           <option key={c.id} value={c.id}>
@@ -241,7 +250,7 @@ function FileUnderClusterBar(): JSX.Element | null {
           setCategoryId('')
         }}
       >
-        File
+        {t('File', 'Classer')}
       </button>
     </div>
   )

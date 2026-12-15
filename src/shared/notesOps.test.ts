@@ -125,6 +125,21 @@ describe('deleteNote', () => {
     const data = makeData()
     expect(deleteNote(data, 'missing')).toBe(data)
   })
+
+  it('takes a deleted note out of the statements drawn from it', () => {
+    const span = { documentId: 'd1', start: 0, end: 5, text: 'hello' }
+    const first = addNoteToSelection(makeData(), { ...span, answer: 'descriptive' })
+    const second = addNoteToSelection(first.data, { ...span, answer: 'conceptual' })
+    const statement = addNoteToSelection(second.data, {
+      ...span,
+      answer: 'Feeling alone',
+      derivedFrom: [first.noteId, second.noteId]
+    })
+    expect(statement.data.notes.find((n) => n.id === statement.noteId)?.derivedFrom).toEqual([first.noteId, second.noteId])
+    const next = deleteNote(statement.data, first.noteId)
+    expect(next.notes.find((n) => n.id === statement.noteId)?.derivedFrom).toEqual([second.noteId])
+    expect(addNote(makeData(), { attachedTo: { kind: 'project' }, answer: 'x' }).data.notes[0]).not.toHaveProperty('derivedFrom')
+  })
 })
 
 describe('describeNoteAttachment', () => {

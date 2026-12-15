@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildAqaCanevas, noteDocumentId } from './aqaCanevas'
+import { buildAqaCanevas, foldQuestion, matchingQuestion, noteDocumentId } from './aqaCanevas'
 import type { CategoryRecord, NoteRecord, ProjectData } from '@shared/types'
 
 function question(id: string, overrides: Partial<CategoryRecord> = {}): CategoryRecord {
@@ -77,5 +77,15 @@ describe('noteDocumentId', () => {
     expect(noteDocumentId(data, data.notes[0])).toBe('b')
     expect(noteDocumentId(data, data.notes[2])).toBe('a')
     expect(noteDocumentId(data, note('p', { kind: 'project' }, 'x'))).toBeNull()
+  })
+})
+
+describe('matchingQuestion', () => {
+  it('finds the question worded the same, whatever the accents, case, spacing or final mark', () => {
+    expect(foldQuestion('  Qu’est-ce qui les ÉFFRAIE ?')).toBe(foldQuestion("qu'est-ce qui les effraie"))
+    const withQuestion = { ...data, categories: [question('q', { name: 'How do they cope?' })] } as unknown as ProjectData
+    expect(matchingQuestion(withQuestion, 'how do they  cope')?.id).toBe('q')
+    expect(matchingQuestion(withQuestion, 'Who helps?')).toBeNull()
+    expect(matchingQuestion(withQuestion, null)).toBeNull()
   })
 })

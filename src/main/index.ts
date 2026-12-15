@@ -1,4 +1,6 @@
 import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron'
+import { setLanguage, tr } from './language'
+import type { Method } from '../shared/methods'
 import { copyFile, readFile, writeFile } from 'fs/promises'
 import { join } from 'path'
 import JSZip from 'jszip'
@@ -24,8 +26,12 @@ const APP_VERSION = app.isPackaged ? app.getVersion() : __APP_VERSION__
 
 const isDev = !app.isPackaged
 
-const PROJECT_FILE_FILTERS = [{ name: 'Cadenza Project', extensions: ['qdaproj'] }]
-const QDPX_FILE_FILTERS = [{ name: 'REFI-QDA Project (.qdpx)', extensions: ['qdpx'] }]
+const PROJECT_FILE_FILTERS = (): Electron.FileFilter[] => [
+  { name: tr('Cadenza Project', 'Projet Cadenza'), extensions: ['qdaproj'] }
+]
+const QDPX_FILE_FILTERS = (): Electron.FileFilter[] => [
+  { name: tr('REFI-QDA Project (.qdpx)', 'Projet REFI-QDA (.qdpx)'), extensions: ['qdpx'] }
+]
 
 /** Bundled sample project shown from ProjectHome's "Explore an example"
  * button. Shipped via electron-builder's `extraResources` (see
@@ -36,11 +42,12 @@ function sampleProjectPath(): string {
   return join(base, 'sample-projects', 'example.qdaproj')
 }
 
-const REPORT_FILE_FILTERS: Record<ReportExportFormat, { name: string; extensions: string[] }[]> = {
-  html: [{ name: 'HTML', extensions: ['html'] }],
-  docx: [{ name: 'Word Document', extensions: ['docx'] }],
-  pdf: [{ name: 'PDF', extensions: ['pdf'] }]
-}
+const REPORT_FILE_FILTERS = (format: ReportExportFormat): { name: string; extensions: string[] }[] =>
+  ({
+    html: [{ name: 'HTML', extensions: ['html'] }],
+    docx: [{ name: tr('Word Document', 'Document Word'), extensions: ['docx'] }],
+    pdf: [{ name: 'PDF', extensions: ['pdf'] }]
+  })[format]
 
 function createWindow(): void {
   const win = new BrowserWindow({
@@ -73,12 +80,12 @@ function createWindow(): void {
 }
 
 function registerProjectHandlers(): void {
-  ipcMain.handle('project:create', (_event, name: string) => createEmptyProject(name))
+  ipcMain.handle('project:create', (_event, name: string, method?: Method) => createEmptyProject(name, method))
 
   ipcMain.handle('project:open-dialog', async () => {
     const result = await dialog.showOpenDialog({
       properties: ['openFile'],
-      filters: PROJECT_FILE_FILTERS
+      filters: PROJECT_FILE_FILTERS()
     })
     if (result.canceled || result.filePaths.length === 0) return null
     const filePath = result.filePaths[0]
@@ -99,7 +106,7 @@ function registerProjectHandlers(): void {
   ): Promise<{ filePath: string } | null> {
     const result = await dialog.showSaveDialog({
       defaultPath: `${data.name}.qdaproj`,
-      filters: PROJECT_FILE_FILTERS
+      filters: PROJECT_FILE_FILTERS()
     })
     if (result.canceled || !result.filePath) return null
     await writeProjectFile(result.filePath, data, assets)
@@ -127,9 +134,9 @@ function registerProjectHandlers(): void {
 
   ipcMain.handle('project:export-qdpx', async (_event, data: ProjectData) => {
     const result = await dialog.showSaveDialog({
-      title: 'Export as REFI-QDA project',
+      title: tr('Export as REFI-QDA project', 'Exporter en projet REFI-QDA'),
       defaultPath: `${data.name}.qdpx`,
-      filters: QDPX_FILE_FILTERS
+      filters: QDPX_FILE_FILTERS()
     })
     if (result.canceled || !result.filePath) return null
     const bundle = buildQdpx(data, `Cadenza ${APP_VERSION}`)
@@ -142,9 +149,9 @@ function registerProjectHandlers(): void {
 
   ipcMain.handle('project:import-qdpx', async () => {
     const result = await dialog.showOpenDialog({
-      title: 'Import a REFI-QDA project',
+      title: tr('Import a REFI-QDA project', 'Importer un projet REFI-QDA'),
       properties: ['openFile'],
-      filters: QDPX_FILE_FILTERS
+      filters: QDPX_FILE_FILTERS()
     })
     if (result.canceled || result.filePaths.length === 0) return null
     const zip = await JSZip.loadAsync(await readFile(result.filePaths[0]))
@@ -171,6 +178,7 @@ function registerProjectHandlers(): void {
   ipcMain.handle('project:get-recent', () => getRecentProjects())
 
   ipcMain.handle('app:info', () => ({ version: APP_VERSION, platform: process.platform, arch: process.arch }))
+  ipcMain.on('app:set-language', (_event, language: string) => setLanguage(language))
 
   ipcMain.handle('project:remove-recent', (_event, filePath: string) =>
     removeRecentProject(filePath)
@@ -178,9 +186,9 @@ function registerProjectHandlers(): void {
 
   ipcMain.handle('project:open-example', async () => {
     const result = await dialog.showSaveDialog({
-      title: 'Save the example project as…',
-      defaultPath: 'Cadenza — Example.qdaproj',
-      filters: PROJECT_FILE_FILTERS
+      title: tr('Save the example project as…', "Enregistrer le projet d'exemple sous…"),
+      defaultPath: tr('Cadenza — Example.qdaproj', 'Cadenza — Exemple.qdaproj'),
+      filters: PROJECT_FILE_FILTERS()
     })
     if (result.canceled || !result.filePath) return null
     // The bundled file is copied to a path the user owns and can edit
@@ -218,7 +226,7 @@ function registerExportHandlers(): void {
     async (_event, report: Report, format: ReportExportFormat, suggestedName: string) => {
       const result = await dialog.showSaveDialog({
         defaultPath: `${suggestedName}.${format}`,
-        filters: REPORT_FILE_FILTERS[format]
+        filters: REPORT_FILE_FILTERS(format)
       })
       if (result.canceled || !result.filePath) return null
 
@@ -250,7 +258,7 @@ function registerExportHandlers(): void {
   ipcMain.handle('export:spreadsheet', async (_event, sheets: Sheet[], suggestedName: string) => {
     const result = await dialog.showSaveDialog({
       defaultPath: `${suggestedName}.xlsx`,
-      filters: [{ name: 'Excel Workbook', extensions: ['xlsx'] }]
+      filters: [{ name: tr('Excel Workbook', 'Classeur Excel'), extensions: ['xlsx'] }]
     })
     if (result.canceled || !result.filePath) return null
     const zip = new JSZip()

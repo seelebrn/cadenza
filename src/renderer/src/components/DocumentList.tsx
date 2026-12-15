@@ -2,8 +2,10 @@ import { useProjectStore } from '../store/projectStore'
 import { useEffect, useRef } from 'react'
 import { useWorkspaceUiStore } from '../store/workspaceUiStore'
 import { NARROW_WINDOW, useWindowWidth } from '../lib/useWindowWidth'
+import { useT } from '../lib/i18n'
 
 function DocumentList(): JSX.Element {
+  const t = useT()
   const documents = useProjectStore((s) => s.data?.documents ?? [])
   const isImporting = useProjectStore((s) => s.isImporting)
   const importDocument = useProjectStore((s) => s.importDocument)
@@ -30,10 +32,17 @@ function DocumentList(): JSX.Element {
         <button
           className="flex w-full flex-1 flex-col items-center gap-2 pt-3 text-slate-500 hover:bg-slate-50 hover:text-slate-800"
           onClick={() => setHidden(false)}
-          title={current ? `Show the interviews (now reading: ${current.title})` : 'Show the interviews'}
+          title={
+            current
+              ? t(
+                  `Show the interviews (now reading: ${current.title})`,
+                  `Afficher les entretiens (en lecture : ${current.title})`
+                )
+              : t('Show the interviews', 'Afficher les entretiens')
+          }
         >
           <span className="text-sm">»</span>
-          <span className="text-xs font-medium [writing-mode:vertical-rl]">Interviews ({documents.length})</span>
+          <span className="text-xs font-medium [writing-mode:vertical-rl]">{t('Interviews', 'Entretiens')} ({documents.length})</span>
         </button>
       </aside>
     )
@@ -48,14 +57,14 @@ function DocumentList(): JSX.Element {
           onClick={() => void importDocument()}
           disabled={isImporting}
         >
-          {isImporting ? 'Importing…' : 'Import document…'}
+          {isImporting ? t('Importing…', 'Importation…') : t('Import document…', 'Importer un document…')}
         </button>
         <p className="mt-1 text-center text-[11px] text-slate-400">.docx · .odt · .txt · .pdf</p>
         </div>
         <button
           className="flex-shrink-0 rounded px-1.5 py-2 text-sm text-slate-400 hover:bg-slate-100 hover:text-slate-700"
           onClick={() => setHidden(true)}
-          title="Hide the interviews, to give the text more room"
+          title={t('Hide the interviews, to give the text more room', 'Masquer les entretiens, pour laisser plus de place au texte')}
         >
           «
         </button>
@@ -63,7 +72,7 @@ function DocumentList(): JSX.Element {
 
       <ul className="flex-1 overflow-auto">
         {documents.length === 0 && (
-          <li className="px-3 py-6 text-center text-sm text-slate-400">No documents yet.</li>
+          <li className="px-3 py-6 text-center text-sm text-slate-400">{t('No documents yet.', 'Aucun document pour l’instant.')}</li>
         )}
         {documents.map((doc) => (
           <li key={doc.id}>

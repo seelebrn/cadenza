@@ -8,6 +8,7 @@ import { retrieveByCode } from '@shared/retrieval'
 import { buildClusterTree, type ClusterTreeNode } from '../lib/clusterTree'
 import { useRowWindow } from '../lib/useRowWindow'
 import type { Segment } from '@shared/types'
+import { plural, useLanguage, useT } from '../lib/i18n'
 
 /** Phase 7 — cross-case comparison. A "case" is simply a document (no
  * separate case/participant concept exists in the data model, and this
@@ -53,6 +54,8 @@ interface ContrastPassage {
 function ComparisonView(): JSX.Element | null {
   const data = useProjectStore((s) => s.data)
   const goToPassage = useWorkspaceUiStore((s) => s.goToPassage)
+  const t = useT()
+  const language = useLanguage()
 
   const [mode, setMode] = useState<'matrix' | 'contrast'>('matrix')
   const [includeDescendants, setIncludeDescendants] = useState(true)
@@ -232,29 +235,29 @@ function ComparisonView(): JSX.Element | null {
           className={mode === 'matrix' ? 'font-semibold text-slate-900' : 'text-slate-400 hover:text-slate-600'}
           onClick={() => setMode('matrix')}
         >
-          Themes × cases
+          {t('Themes × cases', 'Thèmes × cas')}
         </button>
         <button
           className={mode === 'contrast' ? 'font-semibold text-slate-900' : 'text-slate-400 hover:text-slate-600'}
           onClick={() => setMode('contrast')}
         >
-          Contrast side by side
+          {t('Contrast side by side', 'Côte à côte')}
         </button>
         {mode === 'matrix' && (
           <span className="flex overflow-hidden rounded border border-slate-300 text-xs">
             <button
               className={`px-2 py-0.5 ${rowsKind === 'clusters' ? 'bg-slate-700 text-white' : 'hover:bg-slate-100'}`}
-              title="One row per cluster, nested clusters indented under theirs"
+              title={t('One row per cluster, nested clusters indented under theirs', 'Une ligne par cluster, les clusters imbriqués en retrait sous le leur')}
               onClick={() => setRowsChoice('clusters')}
             >
-              Clusters
+              {t('Clusters', 'Clusters')}
             </button>
             <button
               className={`px-2 py-0.5 ${rowsKind === 'codes' ? 'bg-slate-700 text-white' : 'hover:bg-slate-100'}`}
-              title="One row per code or item, sub-codes indented under theirs"
+              title={t('One row per code or item, sub-codes indented under theirs', 'Une ligne par code ou item, les sous-codes en retrait sous le leur')}
               onClick={() => setRowsChoice('codes')}
             >
-              Codes
+              {t('Codes', 'Codes')}
             </button>
           </span>
         )}
@@ -262,18 +265,21 @@ function ComparisonView(): JSX.Element | null {
           className="ml-auto flex items-center gap-1 text-xs text-slate-500"
           title={
             attributeNames.length === 0
-              ? 'Record case attributes (role, site, age…) under a document\'s title in the Workspace to compare groups of cases'
-              : 'One column per value of this attribute, instead of one per case'
+              ? t(
+                  'Record case attributes (role, site, age…) under a document\'s title in the Workspace to compare groups of cases',
+                  'Renseignez des attributs de cas (rôle, site, âge…) sous le titre d’un document, dans l’Espace de travail, pour comparer des groupes de cas'
+                )
+              : t('One column per value of this attribute, instead of one per case', 'Une colonne par valeur de cet attribut, au lieu d’une par cas')
           }
         >
-          Group cases by
+          {t('Group cases by', 'Regrouper les cas par')}
           <select
             className="rounded border border-slate-300 px-1 py-0.5"
             value={isGrouped ? groupBy : ''}
             onChange={(e) => setGroupBy(e.target.value)}
             disabled={attributeNames.length === 0}
           >
-            <option value="">— each case —</option>
+            <option value="">{t('— each case —', '— chaque cas —')}</option>
             {attributeNames.map((name) => (
               <option key={name} value={name}>
                 {name}
@@ -284,18 +290,27 @@ function ComparisonView(): JSX.Element | null {
         {mode === 'matrix' && rowsKind === 'clusters' && (
           <label
             className="flex items-center gap-1 text-xs text-slate-500"
-            title="Under each cluster, the codes and notes filed in it (an IPA theme's experiential statements), each with its own counts"
+            title={t(
+              'Under each cluster, the codes and notes filed in it (an IPA theme\'s experiential statements), each with its own counts',
+              'Sous chaque cluster, les codes et notes qui y sont rangés (les énoncés expérientiels d’un thème IPA), chacun avec ses propres comptes'
+            )}
           >
             <input type="checkbox" checked={showClusterCodes} onChange={(e) => setShowClusterCodes(e.target.checked)} />
-            Show their codes and notes
+            {t('Show their codes and notes', 'Afficher leurs codes et notes')}
           </label>
         )}
         <label
           className="flex items-center gap-1 text-xs text-slate-500"
           title={
             rowsKind === 'clusters' && mode === 'matrix'
-              ? 'Count a cluster’s nested clusters in it: a group theme then holds the passages of the personal themes it gathers'
-              : 'Count a code’s sub-codes in it (and a cluster’s nested clusters)'
+              ? t(
+                  'Count a cluster’s nested clusters in it: a group theme then holds the passages of the personal themes it gathers',
+                  'Compter dans un cluster ses clusters imbriqués : un thème de groupe contient alors les passages des thèmes personnels qu’il rassemble'
+                )
+              : t(
+                  'Count a code’s sub-codes in it (and a cluster’s nested clusters)',
+                  'Compter dans un code ses sous-codes (et dans un cluster ses clusters imbriqués)'
+                )
           }
         >
           <input
@@ -303,31 +318,43 @@ function ComparisonView(): JSX.Element | null {
             checked={includeDescendants}
             onChange={(e) => setIncludeDescendants(e.target.checked)}
           />
-          {rowsKind === 'clusters' && mode === 'matrix' ? 'Include nested clusters' : 'Roll up sub-codes and nested clusters'}
+          {rowsKind === 'clusters' && mode === 'matrix'
+            ? t('Include nested clusters', 'Inclure les clusters imbriqués')
+            : t('Roll up sub-codes and nested clusters', 'Inclure sous-codes et clusters imbriqués')}
         </label>
       </div>
 
       {!hasCases || (mode === 'matrix' && !hasRows) || (mode === 'contrast' && !hasClusters && flatCodes.length === 0) ? (
         <div className="flex flex-1 items-center justify-center p-6 text-center text-sm text-slate-400">
           {!hasCases
-            ? 'Import at least one document to compare cases.'
+            ? t('Import at least one document to compare cases.', 'Importez au moins un document pour comparer des cas.')
             : rowsKind === 'clusters' && mode === 'matrix'
-              ? 'Create at least one cluster to compare across cases.'
-              : 'Create at least one code to compare across cases.'}
+              ? t('Create at least one cluster to compare across cases.', 'Créez au moins un cluster pour comparer les cas.')
+              : t('Create at least one code to compare across cases.', 'Créez au moins un code pour comparer les cas.')}
         </div>
       ) : mode === 'matrix' ? (
         <div ref={rowWindow.scrollRef} className="relative flex-1 overflow-auto p-4" onScroll={rowWindow.onScroll}>
           <p className="mb-3 max-w-3xl text-xs text-slate-400">
             {rowsKind === 'clusters'
-              ? 'How many passages each cluster holds in each case — those coded with the codes filed in it, those its notes are on, and the quotes filed in it as they are — and, last, in how many cases it appears. With your themes as clusters, this is the group experiential themes table of IPA: a group theme shows who contributes to it. Click a cell to read the passages side by side.'
-              : 'How many coded passages each code/item has in each case, and in how many cases it appears. Click a cell to read the passages side by side.'}
-            {isGrouped && ` Columns: the cases with each value of “${groupBy}” (and in how many of them).`}
+              ? t(
+                  'How many passages each cluster holds in each case — those coded with the codes filed in it, those its notes are on, and the quotes filed in it as they are — and, last, in how many cases it appears. With your themes as clusters, this is the group experiential themes table of IPA: a group theme shows who contributes to it. Click a cell to read the passages side by side.',
+                  'Combien de passages chaque cluster contient dans chaque cas — ceux codés avec les codes qui y sont rangés, ceux qui portent ses notes et les extraits qui y sont rangés tels quels — et, en dernier, dans combien de cas il apparaît. Avec vos thèmes en clusters, c’est le tableau des thèmes expérientiels de groupe de l’IPA : un thème de groupe montre qui y contribue. Cliquez sur une cellule pour lire les passages côte à côte.'
+                )
+              : t(
+                  'How many coded passages each code/item has in each case, and in how many cases it appears. Click a cell to read the passages side by side.',
+                  'Combien de passages codés chaque code/item compte dans chaque cas, et dans combien de cas il apparaît. Cliquez sur une cellule pour lire les passages côte à côte.'
+                )}
+            {isGrouped &&
+              t(
+                ` Columns: the cases with each value of “${groupBy}” (and in how many of them).`,
+                ` Colonnes : les cas ayant chaque valeur de « ${groupBy} » (et dans combien d’entre eux).`
+              )}
           </p>
           <table className="min-w-full border-collapse text-xs">
             <thead>
               <tr>
                 <th className="sticky left-0 z-10 border-b border-slate-200 bg-white p-2 text-left font-medium text-slate-500">
-                  {rowsKind === 'clusters' ? 'Cluster' : 'Code / item'}
+                  {rowsKind === 'clusters' ? t('Cluster', 'Cluster') : t('Code / item', 'Code / item')}
                 </th>
                 {columns.map((col) => (
                   <th
@@ -338,16 +365,16 @@ function ComparisonView(): JSX.Element | null {
                     {col.label}
                     {isGrouped && (
                       <span className="ml-1 font-normal text-slate-400">
-                        ({col.cases.length} case{col.cases.length === 1 ? '' : 's'})
+                        ({plural(language, col.cases.length, t('case', 'cas'), t('cases', 'cas'))})
                       </span>
                     )}
                   </th>
                 ))}
                 <th
                   className="whitespace-nowrap border-b border-l border-slate-200 p-2 text-left font-medium text-slate-500"
-                  title="In how many cases this appears"
+                  title={t('In how many cases this appears', 'Dans combien de cas cela apparaît')}
                 >
-                  Cases
+                  {t('Cases', 'Cas')}
                 </th>
               </tr>
             </thead>
@@ -398,10 +425,13 @@ function ComparisonView(): JSX.Element | null {
                               className="rounded bg-slate-100 px-1.5 py-0.5 font-medium text-slate-700 hover:bg-slate-200"
                               title={
                                 isGrouped
-                                  ? `${count} passage${count === 1 ? '' : 's'} in ${caseCount} of ${col.cases.length} case${col.cases.length === 1 ? '' : 's'} — see them side by side`
+                                  ? t(
+                                      `${count} passage${count === 1 ? '' : 's'} in ${caseCount} of ${col.cases.length} case${col.cases.length === 1 ? '' : 's'} — see them side by side`,
+                                      `${plural('fr', count, 'passage', 'passages')} dans ${caseCount} cas sur ${col.cases.length} — les voir côte à côte`
+                                    )
                                   : row.kind === 'note'
-                                    ? 'Go to the passage this note is on'
-                                    : 'See these passages side by side'
+                                    ? t('Go to the passage this note is on', 'Aller au passage qui porte cette note')
+                                    : t('See these passages side by side', 'Voir ces passages côte à côte')
                               }
                               onClick={() => openContrastFor(row)}
                             >
@@ -436,9 +466,9 @@ function ComparisonView(): JSX.Element | null {
               value={contrastTarget}
               onChange={(e) => setContrastTarget(e.target.value)}
             >
-              <option value="">Choose a cluster or a code…</option>
+              <option value="">{t('Choose a cluster or a code…', 'Choisir un cluster ou un code…')}</option>
               {clusterOptions.length > 0 && (
-                <optgroup label="Clusters">
+                <optgroup label={t('Clusters', 'Clusters')}>
                   {clusterOptions.map((c) => (
                     <option key={c.id} value={`cluster:${c.id}`}>
                       {'—'.repeat(c.depth)} {c.name}
@@ -447,7 +477,7 @@ function ComparisonView(): JSX.Element | null {
                 </optgroup>
               )}
               {flatCodes.length > 0 && (
-                <optgroup label="Codes & items">
+                <optgroup label={t('Codes & items', 'Codes et items')}>
                   {flatCodes.map(({ code, depth }) => (
                     <option key={code.id} value={`code:${code.id}`}>
                       {'—'.repeat(depth)} {code.name} ({code.kind})
@@ -460,7 +490,10 @@ function ComparisonView(): JSX.Element | null {
           <div className="flex-1 overflow-auto p-4">
             {contrastTarget === '' && (
               <p className="text-sm text-slate-400">
-                Pick a cluster or a code to see how every case addresses it, side by side.
+                {t(
+                  'Pick a cluster or a code to see how every case addresses it, side by side.',
+                  'Choisissez un cluster ou un code pour voir, côte à côte, comment chaque cas l’aborde.'
+                )}
               </p>
             )}
             {contrastTarget !== '' && (
@@ -473,13 +506,15 @@ function ComparisonView(): JSX.Element | null {
                         {col.label}
                         <span className="ml-1 font-normal text-slate-400">
                           ({results.length}
-                          {isGrouped ? ` · ${col.cases.length} case${col.cases.length === 1 ? '' : 's'}` : ''})
+                          {isGrouped ? ` · ${plural(language, col.cases.length, t('case', 'cas'), t('cases', 'cas'))}` : ''})
                         </span>
                       </div>
                       <div className="max-h-[60vh] space-y-2 overflow-y-auto p-2">
                         {results.length === 0 && (
                           <p className="text-xs italic text-slate-400">
-                            {isGrouped ? 'No instances in these cases.' : 'No instances in this case.'}
+                            {isGrouped
+                              ? t('No instances in these cases.', 'Aucune occurrence dans ces cas.')
+                              : t('No instances in this case.', 'Aucune occurrence dans ce cas.')}
                           </p>
                         )}
                         {results.map((r) => (
@@ -498,7 +533,7 @@ function ComparisonView(): JSX.Element | null {
                                 })
                               }
                             >
-                              Go to passage →
+                              {t('Go to passage →', 'Aller au passage →')}
                             </button>
                           </div>
                         ))}

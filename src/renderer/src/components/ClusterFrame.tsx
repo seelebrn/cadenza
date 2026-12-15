@@ -4,6 +4,8 @@ import type { BoardCluster, CategoryRecord } from '@shared/types'
 import type { DragState } from './boardDragTypes'
 import { MIN_CLUSTER_HEIGHT, MIN_CLUSTER_WIDTH, OVERVIEW_LABEL_ZOOM } from './boardLayoutConstants'
 import RenameDialog from './RenameDialog'
+import { useT } from '../lib/i18n'
+import { cachedIpaClusterRoles } from '../lib/ipaWorkshop'
 
 // A root cluster's fill stays subtle (this is also what a lone,
 // un-nested cluster has always looked like). Each nesting level below
@@ -132,6 +134,9 @@ function ClusterFrame({
   // is clipped to the frame, so a long name truncates rather than spilling
   // over a neighbor (the full name is in the tooltip).
   const labelScale = Math.min(3.5, Math.max(1, 1 / zoom))
+  const t = useT()
+  // In an IPA project, the cluster's part (as in the Codes and Notes trees).
+  const ipaRole = useProjectStore((s) => (s.data ? cachedIpaClusterRoles(s.data).get(category.id) : undefined))
   const renameCategory = useProjectStore((s) => s.renameCategory)
   const openCategoryOnBoard = useProjectStore((s) => s.openCategoryOnBoard)
   const setCategoryColor = useProjectStore((s) => s.setCategoryColor)
@@ -203,11 +208,14 @@ function ClusterFrame({
         onDoubleClick={(e) => {
           if (e.target === e.currentTarget) onZoomTo()
         }}
-        title="Double-click empty space in this cluster to zoom to it"
+        title={t(
+          'Double-click empty space in this cluster to zoom to it',
+          'Double-cliquez dans un espace vide de ce cluster pour zoomer dessus'
+        )}
       >
         {isLinkPicked && (
           <span className="pointer-events-none absolute -top-2.5 left-1 whitespace-nowrap rounded bg-sky-500 px-1.5 py-0.5 text-[9px] font-medium text-white shadow">
-            Click another cluster to link
+            {t('Click another cluster to link', 'Cliquez sur un autre cluster pour les relier')}
           </span>
         )}
         {isNestTarget && (
@@ -215,7 +223,7 @@ function ClusterFrame({
             className="pointer-events-none absolute -top-2.5 right-1 whitespace-nowrap rounded px-1.5 py-0.5 text-[9px] font-medium text-white shadow"
             style={{ backgroundColor: category.color }}
           >
-            Drop to nest here
+            {t('Drop to nest here', 'Déposez pour l’imbriquer ici')}
           </span>
         )}
         {isEnclosedByResize && (
@@ -223,7 +231,7 @@ function ClusterFrame({
             className="pointer-events-none absolute -top-2.5 right-1 whitespace-nowrap rounded px-1.5 py-0.5 text-[9px] font-medium text-white shadow"
             style={{ backgroundColor: ENCLOSED_BY_RESIZE_COLOR }}
           >
-            Will become a child
+            {t('Will become a child', 'Deviendra un sous-cluster')}
           </span>
         )}
         {isExcludedByResize && (
@@ -231,7 +239,7 @@ function ClusterFrame({
             className="pointer-events-none absolute -top-2.5 right-1 whitespace-nowrap rounded px-1.5 py-0.5 text-[9px] font-medium text-white shadow"
             style={{ backgroundColor: EXCLUDED_BY_RESIZE_COLOR }}
           >
-            Will be taken out
+            {t('Will be taken out', 'Sera sorti')}
           </span>
         )}
       <div
@@ -289,6 +297,16 @@ function ClusterFrame({
         />
         <span className="flex-shrink-0 rounded bg-black/20 px-1 text-[9px] uppercase">
           {category.kind === 'question' ? '❓' : '🏷'}
+          {ipaRole &&
+            ` ${
+              ipaRole.role === 'pet'
+                ? `${t('PET', 'TEP')} · ${ipaRole.participant}`
+                : ipaRole.role === 'subtheme'
+                  ? t('sub-theme', 'sous-thème')
+                  : ipaRole.role === 'get'
+                    ? `${t('GET', 'TEG')} · ${ipaRole.contributors}/${ipaRole.participants}`
+                    : t('folder', 'dossier')
+            }`}
         </span>
         <button
           className="min-w-0 flex-1 truncate text-left font-medium"
@@ -296,14 +314,14 @@ function ClusterFrame({
             e.stopPropagation()
             setIsEditingName(true)
           }}
-          title={`${category.name}${category.parentCategoryId ? ' — nested under a superordinate cluster' : ''} (double-click to rename)`}
+          title={`${category.name}${category.parentCategoryId ? t(' — nested under a superordinate cluster', ' — imbriqué dans un cluster de niveau supérieur') : ''} ${t('(double-click to rename)', '(double-cliquez pour renommer)')}`}
         >
           {category.name}
           {category.parentCategoryId ? ' ↰' : ''}
         </button>
         {isEditingName && (
           <RenameDialog
-            title="Rename cluster"
+            title={t('Rename cluster', 'Renommer le cluster')}
             initialName={category.name}
             onSave={(name) => renameCategory(category.id, name)}
             onClose={() => setIsEditingName(false)}
@@ -311,7 +329,10 @@ function ClusterFrame({
         )}
         <button
           className="board-export-hide flex-shrink-0 text-[10px] text-white/80 hover:text-white"
-          title="Open this cluster, its sub-clusters and their codes and notes on a board of their own"
+          title={t(
+            'Open this cluster, its sub-clusters and their codes and notes on a board of their own',
+            'Ouvrir ce cluster, ses sous-clusters, leurs codes et leurs notes sur un tableau à part'
+          )}
           onMouseDown={(e) => e.stopPropagation()}
           onClick={() => openCategoryOnBoard(category.id)}
         >
@@ -321,8 +342,11 @@ function ClusterFrame({
           className="board-export-hide flex-shrink-0 text-white/80 hover:text-white"
           title={
             isDefaultBoard
-              ? 'Delete this cluster from the whole project (its codes and notes are kept, just unfiled)'
-              : 'Remove from this board (the cluster itself is kept)'
+              ? t(
+                  'Delete this cluster from the whole project (its codes and notes are kept, just unfiled)',
+                  'Supprimer ce cluster de tout le projet (ses codes et ses notes sont conservés, simplement plus classés)'
+                )
+              : t('Remove from this board (the cluster itself is kept)', 'Retirer de ce tableau (le cluster lui-même est conservé)')
           }
           onMouseDown={(e) => e.stopPropagation()}
           onClick={() => setIsConfirmingRemove(true)}
@@ -341,15 +365,21 @@ function ClusterFrame({
         >
           <p className="mb-1.5">
             {isDefaultBoard
-              ? `Delete "${category.name}" from the whole project? Its codes, notes, and quotes are NOT deleted — they just stop being grouped here. This also removes it from every other board.`
-              : `Remove "${category.name}" from this board? The cluster itself — and its codes, notes, and quotes — will be kept; this only removes it from this board's layout.`}
+              ? t(
+                  `Delete "${category.name}" from the whole project? Its codes, notes, and quotes are NOT deleted — they just stop being grouped here. This also removes it from every other board.`,
+                  `Supprimer « ${category.name} » de tout le projet ? Ses codes, notes et extraits ne sont PAS supprimés — ils cessent seulement d’être regroupés ici. Il disparaît aussi de tous les autres tableaux.`
+                )
+              : t(
+                  `Remove "${category.name}" from this board? The cluster itself — and its codes, notes, and quotes — will be kept; this only removes it from this board's layout.`,
+                  `Retirer « ${category.name} » de ce tableau ? Le cluster lui-même — avec ses codes, notes et extraits — est conservé ; il disparaît seulement de la disposition de ce tableau.`
+                )}
           </p>
           <div className="flex justify-end gap-1.5">
             <button
               className="rounded border border-slate-300 bg-white px-1.5 py-0.5 text-slate-600 hover:bg-slate-100"
               onClick={() => setIsConfirmingRemove(false)}
             >
-              Cancel
+              {t('Cancel', 'Annuler')}
             </button>
             <button
               className={`rounded px-1.5 py-0.5 font-medium text-white ${
@@ -361,7 +391,7 @@ function ClusterFrame({
                 setIsConfirmingRemove(false)
               }}
             >
-              {isDefaultBoard ? 'Delete cluster' : 'Remove'}
+              {isDefaultBoard ? t('Delete cluster', 'Supprimer le cluster') : t('Remove', 'Retirer')}
             </button>
           </div>
         </div>

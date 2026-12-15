@@ -1,4 +1,5 @@
 import { dialog } from 'electron'
+import { tr } from '../language'
 import { readFile } from 'fs/promises'
 import { basename, extname } from 'path'
 import { nanoid } from 'nanoid'
@@ -20,11 +21,11 @@ export async function importDocumentDialog(): Promise<ImportedDocument | null> {
   const result = await dialog.showOpenDialog({
     properties: ['openFile'],
     filters: [
-      { name: 'Documents (Word, OpenDocument, Text, PDF)', extensions: SUPPORTED_EXTENSIONS },
-      { name: 'Word document', extensions: ['docx'] },
-      { name: 'OpenDocument text', extensions: ['odt'] },
-      { name: 'Plain text', extensions: ['txt'] },
-      { name: 'PDF (text or OCR’d scan)', extensions: ['pdf'] }
+      { name: tr('Documents (Word, OpenDocument, Text, PDF)', 'Documents (Word, OpenDocument, texte, PDF)'), extensions: SUPPORTED_EXTENSIONS },
+      { name: tr('Word document', 'Document Word'), extensions: ['docx'] },
+      { name: tr('OpenDocument text', 'Texte OpenDocument'), extensions: ['odt'] },
+      { name: tr('Plain text', 'Texte brut'), extensions: ['txt'] },
+      { name: tr('PDF (text or OCR’d scan)', 'PDF (texte ou scan océrisé)'), extensions: ['pdf'] }
     ]
   })
   if (result.canceled || result.filePaths.length === 0) return null
@@ -32,7 +33,7 @@ export async function importDocumentDialog(): Promise<ImportedDocument | null> {
   const filePath = result.filePaths[0]
   const ext = extname(filePath).slice(1).toLowerCase()
   if (!isSupportedExtension(ext)) {
-    throw new Error(`Unsupported file type: .${ext}`)
+    throw new Error(tr(`Unsupported file type: .${ext}`, `Type de fichier non pris en charge : .${ext}`))
   }
 
   const bytes = await readFile(filePath)

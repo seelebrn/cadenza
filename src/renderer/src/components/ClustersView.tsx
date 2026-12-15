@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useProjectStore } from '../store/projectStore'
 import type { CategoryKind, CategoryRecord } from '@shared/types'
 import RenameDialog from './RenameDialog'
+import { plural, useLanguage, useT } from '../lib/i18n'
 
 const PALETTE = ['#8b5cf6', '#3b82f6', '#22c55e', '#f97316', '#ef4444', '#14b8a6', '#eab308', '#ec4899']
 
@@ -21,6 +22,7 @@ function nextColor(count: number): string {
 function ClustersView(): JSX.Element {
   const data = useProjectStore((s) => s.data)
   const createCategory = useProjectStore((s) => s.createCategory)
+  const t = useT()
 
   const [newName, setNewName] = useState('')
   const [newKind, setNewKind] = useState<CategoryKind>('theme')
@@ -45,12 +47,12 @@ function ClustersView(): JSX.Element {
           value={newKind}
           onChange={(e) => setNewKind(e.target.value as CategoryKind)}
         >
-          <option value="theme">Theme</option>
-          <option value="question">Question</option>
+          <option value="theme">{t('Theme', 'Thème')}</option>
+          <option value="question">{t('Question', 'Question')}</option>
         </select>
         <input
           className="flex-1 rounded border border-slate-300 px-2 py-1 text-sm"
-          placeholder={newKind === 'question' ? 'New analytic question…' : 'New theme…'}
+          placeholder={newKind === 'question' ? t('New analytic question…', 'Nouvelle question analytique…') : t('New theme…', 'Nouveau thème…')}
           value={newName}
           onChange={(e) => setNewName(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && handleCreate()}
@@ -59,21 +61,22 @@ function ClustersView(): JSX.Element {
           className="rounded bg-slate-900 px-3 py-1 text-sm font-medium text-white hover:bg-slate-700"
           onClick={handleCreate}
         >
-          Add
+          {t('Add', 'Ajouter')}
         </button>
       </div>
 
       {clusters.length === 0 && (
         <p className="text-sm text-slate-400">
-          No clusters yet. A "question" cluster is Paillé &amp; Mucchielli-style AQA: the cluster itself
-          is the analytic question, and whatever you file under it (codes, notes, quotes) reads as an
-          answer. Clusters created here also show up on the board, and vice versa — same data either way.
+          {t(
+            'No clusters yet. A "question" cluster is Paillé & Mucchielli-style AQA: the cluster itself is the analytic question, and whatever you file under it (codes, notes, quotes) reads as an answer. Clusters created here also show up on the board, and vice versa — same data either way.',
+            'Aucun cluster pour l’instant. Un cluster-question relève de l’AQA de Paillé et Mucchielli : le cluster est lui-même la question analytique, et ce que vous y rangez (codes, notes, extraits) se lit comme une réponse. Les clusters créés ici apparaissent aussi sur le tableau, et inversement — ce sont les mêmes données.'
+          )}
         </p>
       )}
 
       {questions.length > 0 && (
         <div className="mb-6">
-          <h2 className="mb-2 text-sm font-semibold text-slate-600">Analytic questions (AQA)</h2>
+          <h2 className="mb-2 text-sm font-semibold text-slate-600">{t('Analytic questions (AQA)', 'Questions analytiques (AQA)')}</h2>
           <div className="space-y-3">
             {questions.map((cat) => (
               <ClusterCard key={cat.id} category={cat} />
@@ -84,7 +87,7 @@ function ClustersView(): JSX.Element {
 
       {themes.length > 0 && (
         <div>
-          <h2 className="mb-2 text-sm font-semibold text-slate-600">Themes</h2>
+          <h2 className="mb-2 text-sm font-semibold text-slate-600">{t('Themes', 'Thèmes')}</h2>
           <div className="space-y-3">
             {themes.map((cat) => (
               <ClusterCard key={cat.id} category={cat} />
@@ -112,6 +115,8 @@ function ClusterCard({ category }: { category: CategoryRecord }): JSX.Element | 
   const addNoteToCategory = useProjectStore((s) => s.addNoteToCategoryAndReflowBoard)
   const removeNoteFromCategory = useProjectStore((s) => s.removeNoteFromCategoryAndReflowBoard)
   const removeSegmentFromCategory = useProjectStore((s) => s.removeSegmentFromCategory)
+  const t = useT()
+  const language = useLanguage()
 
   const [isEditingName, setIsEditingName] = useState(false)
   const [definitionDraft, setDefinitionDraft] = useState(category.definition)
@@ -152,18 +157,18 @@ function ClusterCard({ category }: { category: CategoryRecord }): JSX.Element | 
           className="h-4 w-4 flex-shrink-0 cursor-pointer border-0 bg-transparent p-0"
           value={category.color}
           onChange={(e) => setCategoryColor(category.id, e.target.value)}
-          title="Change color"
+          title={t('Change color', 'Changer la couleur')}
         />
         <button
           className="flex-1 truncate text-left text-sm font-medium text-slate-800"
           onDoubleClick={() => setIsEditingName(true)}
-          title={`${category.name} (double-click to rename)`}
+          title={t(`${category.name} (double-click to rename)`, `${category.name} (double-cliquez pour renommer)`)}
         >
-          {category.kind === 'question' ? `“${category.name}”` : category.name}
+          {category.kind === 'question' ? t(`“${category.name}”`, `« ${category.name} »`) : category.name}
         </button>
         {isEditingName && (
           <RenameDialog
-            title="Rename cluster"
+            title={t('Rename cluster', 'Renommer le cluster')}
             initialName={category.name}
             onSave={(name) => renameCategory(category.id, name)}
             onClose={() => setIsEditingName(false)}
@@ -171,35 +176,40 @@ function ClusterCard({ category }: { category: CategoryRecord }): JSX.Element | 
         )}
         <button
           className="flex-shrink-0 text-xs text-slate-500 hover:underline"
-          title="Show this cluster on the main board"
+          title={t('Show this cluster on the main board', 'Afficher ce cluster sur le tableau principal')}
           onClick={() => showOnBoard('cluster', category.id)}
         >
-          Show on board
+          {t('Show on board', 'Afficher sur le tableau')}
         </button>
         <button
           className="flex-shrink-0 text-xs text-slate-500 hover:underline"
-          title="Open this cluster, its sub-clusters and their codes and notes on a board of their own"
+          title={t(
+            'Open this cluster, its sub-clusters and their codes and notes on a board of their own',
+            'Ouvrir ce cluster, ses sous-clusters, leurs codes et leurs notes sur un tableau à part'
+          )}
           onClick={() => openCategoryOnBoard(category.id)}
         >
-          Open on a board
+          {t('Open on a board', 'Ouvrir sur un tableau')}
         </button>
         <button
           className="flex-shrink-0 text-xs text-slate-400 hover:text-slate-600"
           onClick={() => setIsExpanded((v) => !v)}
         >
-          {isExpanded ? 'Collapse' : `${itemCount} item${itemCount === 1 ? '' : 's'}`}
+          {isExpanded ? t('Collapse', 'Replier') : plural(language, itemCount, t('item', 'élément'), t('items', 'éléments'))}
         </button>
         <button
           className="flex-shrink-0 text-xs text-red-500 hover:underline"
           onClick={() => setIsConfirmingDelete(true)}
         >
-          Delete
+          {t('Delete', 'Supprimer')}
         </button>
       </div>
 
       {isConfirmingDelete && (
         <div className="mt-2 flex items-center gap-2 rounded border border-red-200 bg-red-50 px-2 py-1.5 text-xs">
-          <span className="flex-1 text-slate-700">Delete &quot;{category.name}&quot;?</span>
+          <span className="flex-1 text-slate-700">
+            {t(`Delete "${category.name}"?`, `Supprimer « ${category.name} » ?`)}
+          </span>
           <button
             className="flex-shrink-0 rounded bg-red-600 px-2 py-1 font-medium text-white hover:bg-red-500"
             onClick={() => {
@@ -207,13 +217,13 @@ function ClusterCard({ category }: { category: CategoryRecord }): JSX.Element | 
               setIsConfirmingDelete(false)
             }}
           >
-            Delete
+            {t('Delete', 'Supprimer')}
           </button>
           <button
             className="flex-shrink-0 rounded border border-slate-300 px-2 py-1 hover:bg-slate-100"
             onClick={() => setIsConfirmingDelete(false)}
           >
-            Cancel
+            {t('Cancel', 'Annuler')}
           </button>
         </div>
       )}
@@ -222,12 +232,17 @@ function ClusterCard({ category }: { category: CategoryRecord }): JSX.Element | 
         <div className="mt-3 space-y-3 text-xs">
           <div>
             <span className="mb-1 block font-medium text-slate-500">
-              Definition — what this {category.kind === 'question' ? 'question' : 'theme'} means
+              {category.kind === 'question'
+                ? t('Definition — what this question means', 'Définition — ce que signifie cette question')
+                : t('Definition — what this theme means', 'Définition — ce que signifie ce thème')}
             </span>
             <textarea
               className="w-full rounded border border-slate-300 p-1.5"
               rows={2}
-              placeholder="What does this theme mean? Why is it distinct from a neighboring one?"
+              placeholder={t(
+                'What does this theme mean? Why is it distinct from a neighboring one?',
+                'Que signifie ce thème ? En quoi se distingue-t-il d’un thème voisin ?'
+              )}
               value={definitionDraft}
               onChange={(e) => setDefinitionDraft(e.target.value)}
               onBlur={commitDefinition}
@@ -236,7 +251,7 @@ function ClusterCard({ category }: { category: CategoryRecord }): JSX.Element | 
 
           <div>
             <div className="mb-1 flex items-center gap-2">
-              <span className="font-medium text-slate-500">Codes/items</span>
+              <span className="font-medium text-slate-500">{t('Codes/items', 'Codes/items')}</span>
               {availableCodes.length > 0 && (
                 <select
                   className="rounded border border-slate-300 text-[11px]"
@@ -245,7 +260,7 @@ function ClusterCard({ category }: { category: CategoryRecord }): JSX.Element | 
                     if (e.target.value) addCodeToCategory(category.id, e.target.value)
                   }}
                 >
-                  <option value="">+ Add code…</option>
+                  <option value="">{t('+ Add code…', '+ Ajouter un code…')}</option>
                   {availableCodes.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name}
@@ -254,7 +269,7 @@ function ClusterCard({ category }: { category: CategoryRecord }): JSX.Element | 
                 </select>
               )}
             </div>
-            {memberCodes.length === 0 && <p className="text-slate-400">None yet.</p>}
+            {memberCodes.length === 0 && <p className="text-slate-400">{t('None yet.', 'Rien pour l’instant.')}</p>}
             <ul className="space-y-1">
               {memberCodes.map((code) => (
                 <li key={code.id} className="flex items-center justify-between">
@@ -266,7 +281,7 @@ function ClusterCard({ category }: { category: CategoryRecord }): JSX.Element | 
                     className="text-red-500 hover:underline"
                     onClick={() => removeCodeFromCategory(category.id, code.id)}
                   >
-                    Remove
+                    {t('Remove', 'Retirer')}
                   </button>
                 </li>
               ))}
@@ -276,7 +291,7 @@ function ClusterCard({ category }: { category: CategoryRecord }): JSX.Element | 
           <div>
             <div className="mb-1 flex items-center gap-2">
               <span className="font-medium text-slate-500">
-                {category.kind === 'question' ? 'Answers (notes)' : 'Notes'}
+                {category.kind === 'question' ? t('Answers (notes)', 'Réponses (notes)') : t('Notes', 'Notes')}
               </span>
               {availableNotes.length > 0 && (
                 <select
@@ -286,7 +301,7 @@ function ClusterCard({ category }: { category: CategoryRecord }): JSX.Element | 
                     if (e.target.value) addNoteToCategory(category.id, e.target.value)
                   }}
                 >
-                  <option value="">+ Add note…</option>
+                  <option value="">{t('+ Add note…', '+ Ajouter une note…')}</option>
                   {availableNotes.map((n) => (
                     <option key={n.id} value={n.id}>
                       {(n.question || n.answer).slice(0, 40)}
@@ -295,20 +310,20 @@ function ClusterCard({ category }: { category: CategoryRecord }): JSX.Element | 
                 </select>
               )}
             </div>
-            {memberNotes.length === 0 && <p className="text-slate-400">None yet.</p>}
+            {memberNotes.length === 0 && <p className="text-slate-400">{t('None yet.', 'Rien pour l’instant.')}</p>}
             <ul className="space-y-1">
               {memberNotes.map((note) => (
                 <li key={note.id} className="rounded bg-slate-50 p-1.5">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      {note.question && <p className="font-medium text-slate-700">Q: {note.question}</p>}
+                      {note.question && <p className="font-medium text-slate-700">{t('Q:', 'Q :')} {note.question}</p>}
                       <p className="whitespace-pre-wrap text-slate-600">{note.answer}</p>
                     </div>
                     <button
                       className="flex-shrink-0 text-red-500 hover:underline"
                       onClick={() => removeNoteFromCategory(category.id, note.id)}
                     >
-                      Remove
+                      {t('Remove', 'Retirer')}
                     </button>
                   </div>
                 </li>
@@ -318,7 +333,7 @@ function ClusterCard({ category }: { category: CategoryRecord }): JSX.Element | 
 
           {memberSegments.length > 0 && (
             <div>
-              <span className="font-medium text-slate-500">Quotes filed directly</span>
+              <span className="font-medium text-slate-500">{t('Quotes filed directly', 'Extraits rangés directement')}</span>
               <ul className="mt-1 space-y-1">
                 {memberSegments.map((segment) => (
                   <li key={segment.id} className="flex items-center justify-between gap-2">
@@ -327,7 +342,7 @@ function ClusterCard({ category }: { category: CategoryRecord }): JSX.Element | 
                       className="flex-shrink-0 text-red-500 hover:underline"
                       onClick={() => removeSegmentFromCategory(category.id, segment.id)}
                     >
-                      Remove
+                      {t('Remove', 'Retirer')}
                     </button>
                   </li>
                 ))}

@@ -1,6 +1,7 @@
 import JSZip from 'jszip'
 import { readFile, writeFile } from 'fs/promises'
 import { nanoid } from 'nanoid'
+import { applyMethod, type Method } from '../shared/methods'
 import { createBackupIfDue } from './backups'
 import { normalizeProjectData } from '../shared/normalizeProject'
 import {
@@ -16,20 +17,10 @@ import {
  * bytes), keyed by the relative path stored on each DocumentRecord.
  */
 
-// Default note-category catalog (IPA-style exploratory remark types);
-// fully user-editable/renameable/recolorable/deletable from there.
-function seedNoteCategories(): NoteCategoryDef[] {
+/** A new project, set up for its method (note types, numbering). */
+export function createEmptyProject(name: string, method: Method = 'free'): ProjectData {
   const now = new Date().toISOString()
-  return [
-    { id: nanoid(), name: 'Note Descriptive', color: '#22c55e', createdAt: now },
-    { id: nanoid(), name: 'Note Linguistique', color: '#3b82f6', createdAt: now },
-    { id: nanoid(), name: 'Note Conceptuelle', color: '#ef4444', createdAt: now }
-  ]
-}
-
-export function createEmptyProject(name: string): ProjectData {
-  const now = new Date().toISOString()
-  return {
+  return applyMethod({
     schemaVersion: PROJECT_SCHEMA_VERSION,
     id: nanoid(),
     name,
@@ -40,14 +31,14 @@ export function createEmptyProject(name: string): ProjectData {
     codes: [],
     codings: [],
     notes: [],
-    noteCategories: seedNoteCategories(),
+    noteCategories: [],
     categories: [],
     boards: [{ id: nanoid(), name: 'Main board', isDefault: true }],
     boardItems: [],
     boardClusters: [],
     boardLinks: [],
     clusterLinks: []
-  }
+  }, method)
 }
 
 export async function writeProjectFile(

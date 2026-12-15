@@ -3,6 +3,7 @@ import { useProjectStore } from '../store/projectStore'
 import { useWorkspaceUiStore } from '../store/workspaceUiStore'
 import { flattenCodeTree } from '@shared/codeTree'
 import { searchDocuments, type SearchHit } from '@shared/search'
+import { plural, useLanguage, useT } from '../lib/i18n'
 
 /** Hits rendered at once; more on demand. A short query in a large corpus
  * ("le") has thousands of hits, and drawing them all froze typing. */
@@ -17,6 +18,8 @@ function SearchView(): JSX.Element | null {
   const applyCodeToSelection = useProjectStore((s) => s.applyCodeToSelection)
   const withBatch = useProjectStore((s) => s.withBatch)
   const goToPassage = useWorkspaceUiStore((s) => s.goToPassage)
+  const t = useT()
+  const language = useLanguage()
 
   const [query, setQuery] = useState('')
   const [matchCase, setMatchCase] = useState(false)
@@ -82,28 +85,28 @@ function SearchView(): JSX.Element | null {
         <input
           autoFocus
           className="w-72 rounded border border-slate-300 px-2 py-1"
-          placeholder="Search every document…"
+          placeholder={t('Search every document…', 'Rechercher dans tous les documents…')}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
         <label className="flex items-center gap-1 text-xs text-slate-500">
           <input type="checkbox" checked={matchCase} onChange={(e) => setMatchCase(e.target.checked)} />
-          Match case
+          {t('Match case', 'Respecter la casse')}
         </label>
         <label className="flex items-center gap-1 text-xs text-slate-500">
           <input type="checkbox" checked={wholeWord} onChange={(e) => setWholeWord(e.target.checked)} />
-          Whole word
+          {t('Whole word', 'Mot entier')}
         </label>
-        <label className="flex items-center gap-1 text-xs text-slate-500" title='"reunion" also finds "réunion"'>
+        <label className="flex items-center gap-1 text-xs text-slate-500" title={t('"reunion" also finds "réunion"', '« reunion » trouve aussi « réunion »')}>
           <input type="checkbox" checked={ignoreAccents} onChange={(e) => setIgnoreAccents(e.target.checked)} />
-          Ignore accents
+          {t('Ignore accents', 'Ignorer les accents')}
         </label>
         <select
           className="rounded border border-slate-300 px-2 py-1 text-xs"
           value={documentFilter}
           onChange={(e) => setDocumentFilter(e.target.value)}
         >
-          <option value="all">All documents</option>
+          <option value="all">{t('All documents', 'Tous les documents')}</option>
           {data.documents.map((d) => (
             <option key={d.id} value={d.id}>
               {d.title}
@@ -112,21 +115,21 @@ function SearchView(): JSX.Element | null {
         </select>
         {query.trim() && (
           <span className="text-xs text-slate-400">
-            {hits.length} hit{hits.length === 1 ? '' : 's'} in {hitsByDocument.length} document
-            {hitsByDocument.length === 1 ? '' : 's'}
+            {plural(language, hits.length, t('hit', 'occurrence'), t('hits', 'occurrences'))} {t('in', 'dans')}{' '}
+            {plural(language, hitsByDocument.length, 'document', 'documents')}
           </span>
         )}
       </div>
 
       {hits.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2 text-xs">
-          <span className="text-slate-500">Code the sentence around a hit with</span>
+          <span className="text-slate-500">{t('Code the sentence around a hit with', 'Coder la phrase autour d’une occurrence avec')}</span>
           <select
             className="rounded border border-slate-300 px-2 py-1"
             value={codeId}
             onChange={(e) => setCodeId(e.target.value)}
           >
-            <option value="">Choose a code/item…</option>
+            <option value="">{t('Choose a code/item…', 'Choisir un code/item…')}</option>
             {flatCodes.map(({ code, depth }) => (
               <option key={code.id} value={code.id}>
                 {'—'.repeat(depth)} {code.name} ({code.kind})
@@ -136,11 +139,17 @@ function SearchView(): JSX.Element | null {
           <button
             className="rounded border border-slate-300 bg-white px-2 py-1 hover:bg-slate-100 disabled:opacity-40"
             disabled={!codeId}
-            title="Applies the code to every hit's sentence at once — one undo step"
+            title={t(
+              'Applies the code to every hit\'s sentence at once — one undo step',
+              'Applique le code à la phrase de chaque occurrence en une fois — une seule annulation'
+            )}
             onClick={codeAllSentences}
           >
-            Code all {hits.length} sentence{hits.length === 1 ? '' : 's'}
-            {selectedCode ? ` with “${selectedCode.name}”` : ''}
+            {t(
+              `Code all ${hits.length} sentence${hits.length === 1 ? '' : 's'}`,
+              hits.length <= 1 ? `Coder la phrase` : `Coder les ${hits.length} phrases`
+            )}
+            {selectedCode ? t(` with “${selectedCode.name}”`, ` avec « ${selectedCode.name} »`) : ''}
           </button>
         </div>
       )}
@@ -148,10 +157,13 @@ function SearchView(): JSX.Element | null {
       <div className="flex-1 overflow-auto p-4">
         {!query.trim() && (
           <p className="text-sm text-slate-400">
-            Type a word or phrase to find every place it occurs across your documents.
+            {t(
+              'Type a word or phrase to find every place it occurs across your documents.',
+              'Saisissez un mot ou une expression pour trouver toutes ses occurrences dans vos documents.'
+            )}
           </p>
         )}
-        {query.trim() && searchedQuery === query && hits.length === 0 && <p className="text-sm text-slate-400">No matches.</p>}
+        {query.trim() && searchedQuery === query && hits.length === 0 && <p className="text-sm text-slate-400">{t('No matches.', 'Aucun résultat.')}</p>}
         <div className="space-y-4">
           {hitsByDocument.map(([documentId, group]) => (
             <section key={documentId}>
@@ -191,15 +203,19 @@ function SearchView(): JSX.Element | null {
                     </div>
                     <div className="flex flex-shrink-0 flex-col items-end gap-1 text-xs">
                       <button className="text-slate-500 hover:underline" onClick={() => goToHit(hit)}>
-                        Go to →
+                        {t('Go to →', 'Aller →')}
                       </button>
                       <button
                         className="text-slate-500 hover:underline disabled:opacity-40 disabled:no-underline"
                         disabled={!codeId || (selectedCode !== undefined && hit.codeIds.includes(codeId))}
-                        title={codeId ? `Code “${hit.sentence.text}”` : 'Choose a code above first'}
+                        title={
+                          codeId
+                            ? t(`Code “${hit.sentence.text}”`, `Coder « ${hit.sentence.text} »`)
+                            : t('Choose a code above first', 'Choisissez d’abord un code ci-dessus')
+                        }
                         onClick={() => codeSentence(hit)}
                       >
-                        {codeId && hit.codeIds.includes(codeId) ? 'Coded' : 'Code sentence'}
+                        {codeId && hit.codeIds.includes(codeId) ? t('Coded', 'Codée') : t('Code sentence', 'Coder la phrase')}
                       </button>
                     </div>
                   </li>
@@ -210,7 +226,10 @@ function SearchView(): JSX.Element | null {
         </div>
         {hits.length > visibleCount && (
           <button className="mt-3 text-sm text-slate-500 hover:underline" onClick={() => setVisibleCount((n) => n + PAGE_SIZE)}>
-            Show {Math.min(PAGE_SIZE, hits.length - visibleCount)} more ({hits.length - visibleCount} not shown)
+            {t(
+              `Show ${Math.min(PAGE_SIZE, hits.length - visibleCount)} more (${hits.length - visibleCount} not shown)`,
+              `Afficher ${Math.min(PAGE_SIZE, hits.length - visibleCount)} de plus (${hits.length - visibleCount} non affichés)`
+            )}
           </button>
         )}
       </div>

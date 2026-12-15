@@ -8,6 +8,7 @@ import {
   type PointerEvent as ReactPointerEvent
 } from 'react'
 import { useProjectStore } from '../store/projectStore'
+import { useFeatures } from '../lib/methods'
 import { useWorkspaceUiStore } from '../store/workspaceUiStore'
 import { computeParagraphRuns, type CodingWithSegment } from '@shared/highlightRuns'
 import { getParagraphStartOffsets, joinParagraphs } from '@shared/text'
@@ -16,6 +17,10 @@ import CaseAttributes from './CaseAttributes'
 import { buildCodingMargin, MAX_LANES, type MarginEntry } from '../lib/codingMargin'
 import PassageMenu, { type MenuPassage } from './PassageMenu'
 import type { NoteCategoryDef } from '@shared/types'
+import { wrapParagraph } from '@shared/citation'
+import { splitRunsIntoLines } from '../lib/lineRuns'
+import { dateLocale, plural, useLanguage, useT } from '../lib/i18n'
+
 
 // A synthetic id standing in for "the current active span" wherever a real
 // Coding/Segment id is expected, so it can ride through the same
@@ -110,6 +115,8 @@ function textExtent(p: HTMLElement, start: number, end: number): { top: number; 
 }
 
 function DocumentReader(): JSX.Element {
+  const t = useT()
+  const language = useLanguage()
   const documentId = useWorkspaceUiStore((s) => s.selectedDocumentId)
   const document = useProjectStore(
     (s) => s.data?.documents.find((d) => d.id === documentId) ?? null
@@ -164,6 +171,20 @@ function DocumentReader(): JSX.Element {
   const [selectionButton, setSelectionButton] = useState<{ x: number; y: number } | null>(null)
   /** "Adjust the passage": the segment waiting for its new extent. */
   const [adjusting, setAdjusting] = useState<string | null>(null)
+
+  const numbering = useProjectStore((s) => s.data?.numbering ?? 'none')
+  const features = useFeatures()
+  const setNumbering = useProjectStore((s) => s.setNumbering)
+  // Line view: each paragraph's line starts, and the number of its first line.
+  const lineStarts = useMemo(() => (document ? document.paragraphs.map((p) => wrapParagraph(p)) : []), [document])
+  const lineNumbers = useMemo(() => {
+    let next = 1
+    return lineStarts.map((starts) => {
+      const first = next
+      next += starts.length
+      return first
+    })
+  }, [lineStarts])
 
   const paragraphStartOffsets = useMemo(
     () => (document ? getParagraphStartOffsets(document.paragraphs) : []),
@@ -417,7 +438,7 @@ function DocumentReader(): JSX.Element {
   if (!document) {
     return (
       <div className="flex h-full items-center justify-center text-sm text-slate-400">
-        Select a document, or import one to get started.
+        {t('Select a document, or import one to get started.', 'Sélectionnez un document, ou importez-en un pour commencer.')}
       </div>
     )
   }
@@ -431,9 +452,9 @@ function DocumentReader(): JSX.Element {
     >
       {adjusting && (
         <div className="sticky top-2 z-20 mb-3 flex items-center justify-between gap-3 rounded border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 shadow-sm">
-          <span>Select the passage's new extent in the text — its codes and notes will follow.</span>
+          <span>{t("Select the passage's new extent in the text — its codes and notes will follow.", 'Sélectionnez la nouvelle étendue du passage dans le texte — ses codes et ses notes suivront.')}</span>
           <button className="shrink-0 font-medium hover:underline" onMouseUp={(e) => e.stopPropagation()} onClick={() => setAdjusting(null)}>
-            Cancel (Esc)
+            {t('Cancel (Esc)', 'Annuler (Échap)')}
           </button>
         </div>
       )}
@@ -441,11 +462,11 @@ function DocumentReader(): JSX.Element {
         <button
           className="absolute z-20 rounded border border-slate-300 bg-white px-2 py-0.5 text-xs font-medium text-slate-700 shadow hover:bg-slate-50"
           style={{ left: selectionButton.x, top: selectionButton.y + 4 }}
-          title="Code this selection, add a note, copy it…"
+          title={t('Code this selection, add a note, copy it…', 'Coder cette sélection, ajouter une note, la copier…')}
           onMouseUp={(e) => e.stopPropagation()}
           onClick={(e) => openMenu(activeSpan, [], e.clientX, e.clientY)}
         >
-          Code…
+          {features.codes ? t('Code…', 'Coder…') : t('Annotate…', 'Annoter…')}
         </button>
       )}
       {menu && (
@@ -477,36 +498,59 @@ function DocumentReader(): JSX.Element {
             setTitleDraft(document.title)
             setIsEditingTitle(true)
           }}
-          title="Double-click to rename"
+          title={t('Double-click to rename', 'Double-cliquez pour renommer')}
         >
           {document.title}
         </h2>
       )}
       <div className="mb-2 flex items-baseline justify-between gap-4">
         <p className="text-xs uppercase tracking-wide text-slate-400">
-          {document.sourceFormat} · {document.paragraphs.length} paragraphs · imported{' '}
-          {new Date(document.importedAt).toLocaleString()}
+          {document.sourceFormat} ·{' '}
+          {plural(language, document.paragraphs.length, t('paragraph', 'paragraphe'), t('paragraphs', 'paragraphes'))}{' '}
+          · {t('imported', 'importé le')}{' '}
+          {new Date(document.importedAt).toLocaleString(dateLocale(language))}
         </p>
-        <span className="flex shrink-0 gap-3">
+        <span className="flex shrink-0 items-center gap-3">
+          <select
+            className="rounded border border-slate-200 bg-transparent px-1 py-0.5 text-xs text-slate-500"
+            title={t(
+              'Number the paragraphs or the lines — quotes are then cited that way in copies and exports',
+              'Numéroter les paragraphes ou les lignes — les extraits sont alors cités ainsi dans les copies et les exports'
+            )}
+            value={numbering}
+            onChange={(e) => setNumbering(e.target.value as 'none' | 'paragraph' | 'line')}
+          >
+            <option value="none">{t('No numbers', 'Sans numéros')}</option>
+            <option value="paragraph">{t('¶ numbers', 'Numéros de §')}</option>
+            <option value="line">{t('Line numbers', 'Numéros de ligne')}</option>
+          </select>
           {showMargin && (
             <button
               className="text-xs text-slate-500 hover:text-slate-800 hover:underline"
               onClick={toggleNotesInFull}
               title={
                 notesInFull
-                  ? 'Show each note on one line again'
-                  : 'Show each note in full in the margin, with its type — to read your exploratory comments beside the text'
+                  ? t('Show each note on one line again', 'Afficher de nouveau chaque note sur une ligne')
+                  : t(
+                      'Show each note in full in the margin, with its type — to read your exploratory comments beside the text',
+                      'Afficher chaque note en entier dans la marge, avec son type — pour lire vos commentaires exploratoires à côté du texte'
+                    )
               }
             >
-              {notesInFull ? 'Notes on one line' : 'Notes in full'}
+              {notesInFull ? t('Notes on one line', 'Notes sur une ligne') : t('Notes in full', 'Notes en entier')}
             </button>
           )}
           <button
             className="text-xs text-slate-500 hover:text-slate-800 hover:underline"
             onClick={toggleMargin}
-            title="The codes and notes on each paragraph, in a column beside the text"
+            title={t(
+              'The codes and notes on each paragraph, in a column beside the text',
+              'Les codes et les notes de chaque paragraphe, dans une colonne à côté du texte'
+            )}
           >
-            {showMargin ? 'Hide coding margin' : 'Show coding margin'}
+            {showMargin
+              ? t('Hide coding margin', 'Masquer la marge de codage')
+              : t('Show coding margin', 'Afficher la marge de codage')}
           </button>
         </span>
       </div>
@@ -516,7 +560,7 @@ function DocumentReader(): JSX.Element {
           <div
             className="group/resize absolute bottom-0 top-0 z-10 w-2 cursor-col-resize"
             style={{ left: shownMarginWidth }}
-            title="Drag to widen or narrow the margin"
+            title={t('Drag to widen or narrow the margin', 'Faites glisser pour élargir ou rétrécir la marge')}
             onPointerDown={startResize}
             onPointerMove={moveResize}
             onPointerUp={endResize}
@@ -545,8 +589,10 @@ function DocumentReader(): JSX.Element {
               <div key={i} className="rounded border border-slate-300 bg-slate-50 p-2">
                 {hasCodedContent && (
                   <p className="mb-1 text-xs text-amber-700">
-                    This paragraph has coded/annotated passages — their verbatim quotes are kept, but
-                    edits here may shift where they highlight.
+                    {t(
+                      'This paragraph has coded/annotated passages — their verbatim quotes are kept, but edits here may shift where they highlight.',
+                      'Ce paragraphe contient des passages codés ou annotés — leurs extraits verbatim sont conservés, mais vos modifications peuvent décaler leur surlignage.'
+                    )}
                   </p>
                 )}
                 <textarea
@@ -558,10 +604,10 @@ function DocumentReader(): JSX.Element {
                 />
                 <div className="mt-1 flex justify-end gap-2 text-xs">
                   <button className="text-slate-500 hover:underline" onClick={() => setEditingParagraphIndex(null)}>
-                    Cancel
+                    {t('Cancel', 'Annuler')}
                   </button>
                   <button className="font-medium text-slate-900 hover:underline" onClick={commitParagraphEdit}>
-                    Save
+                    {t('Save', 'Enregistrer')}
                   </button>
                 </div>
               </div>
@@ -570,6 +616,89 @@ function DocumentReader(): JSX.Element {
 
           const runs = runsByParagraph[i]
           const paragraphMargin = margin[i]
+          const renderRun = (run: (typeof runs)[number], runIndex: string | number): JSX.Element => {
+            const isActive = run.codingIds.includes(ACTIVE_MARKER)
+            const realCodingIds = run.codingIds.filter((id) => id !== ACTIVE_MARKER)
+
+            if (realCodingIds.length === 0 && !isActive) {
+              return <span key={runIndex}>{run.text}</span>
+            }
+
+            const primaryEntry =
+              realCodingIds.length > 0
+                ? codingsWithSegments.find((c) => c.coding.id === realCodingIds[0])
+                : undefined
+            const color = primaryEntry ? codeById.get(primaryEntry.coding.codeId)?.color : undefined
+            const hoveredId = realCodingIds.find((id) => hovered.includes(id))
+            const hoveredColor = hoveredId
+              ? codeById.get(codingsWithSegments.find((c) => c.coding.id === hoveredId)?.coding.codeId ?? '')?.color
+              : undefined
+            const title =
+              realCodingIds.length > 0
+                ? realCodingIds
+                    .map((id) => {
+                      const c = codingsWithSegments.find((cs) => cs.coding.id === id)
+                      return c ? codeById.get(c.coding.codeId)?.name : undefined
+                    })
+                    .filter(Boolean)
+                    .join(', ') +
+                  t(
+                    ' — double-click for the menu (add, remove, note…), right-click to open the code',
+                    ' — double-clic pour le menu (ajouter, retirer, note…), clic droit pour ouvrir le code'
+                  )
+                : t('Click to add codes/items/notes — click again to cancel', 'Cliquez pour ajouter des codes, items ou notes — cliquez à nouveau pour annuler')
+
+            return (
+              <mark
+                key={runIndex}
+                data-active-span={isActive || undefined}
+                data-coded={primaryEntry ? true : undefined}
+                style={{
+                  backgroundColor: color ? `${color}55` : isActive ? '#fde68a80' : undefined,
+                  ...(hoveredColor && !isActive ? { outline: `2px solid ${hoveredColor}`, outlineOffset: 1 } : {})
+                }}
+                onMouseEnter={() => realCodingIds.length > 0 && setHovered(realCodingIds)}
+                onMouseLeave={() => realCodingIds.length > 0 && setHovered([])}
+                className={`cursor-pointer rounded-sm ${
+                  isActive ? 'outline-dashed outline-2 outline-amber-500 outline-offset-1' : ''
+                }`}
+                title={title}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  setSelectionButton(null)
+                  if (primaryEntry) {
+                    // Re-activate this exact segment: shows what's already
+                    // on it (via the codebook/notes panels) *and* re-arms
+                    // Apply/note actions so more can be added to it.
+                    const { segment } = primaryEntry
+                    setActiveSpan({
+                      documentId: segment.documentId,
+                      start: segment.start,
+                      end: segment.end,
+                      text: segment.text
+                    })
+                  } else if (isActive) {
+                    clearActiveSpan()
+                  }
+                }}
+                onDoubleClick={(e) => {
+                  e.stopPropagation()
+                  // The menu acts on the run's first passage (the one
+                  // whose color shows) and lists every code on the spot.
+                  if (primaryEntry) openMenu(primaryEntry.segment, realCodingIds, e.clientX, e.clientY)
+                }}
+                // Right-click opens the code, as on the board.
+                onContextMenu={(e) => {
+                  if (!primaryEntry) return
+                  e.preventDefault()
+                  e.stopPropagation()
+                  setInspectedCodeId(primaryEntry.coding.codeId)
+                }}
+              >
+                {run.text}
+              </mark>
+            )
+          }
           return (
             <div key={i} className={`group relative pr-6 ${showMargin ? 'flex gap-2' : ''}`}>
               {showMargin && paragraphMargin && (
@@ -592,14 +721,24 @@ function DocumentReader(): JSX.Element {
                           } ${entry.kind === 'note' ? 'italic' : ''}`}
                           title={
                             entry.kind === 'code'
-                              ? `${entry.label} — click to select the passage, double-click for its menu, right-click to open the code`
-                              : `Note: ${entry.label} — click or right-click to open it`
+                              ? t(
+                                  `${entry.label} — click to select the passage, double-click for its menu, right-click to open the code`,
+                                  `${entry.label} — cliquez pour sélectionner le passage, double-cliquez pour son menu, clic droit pour ouvrir le code`
+                                )
+                              : t(
+                                  `Note: ${entry.label} — click to select its passage, double-click for the passage's menu (experiential statement, answer, code…), right-click to open the note`,
+                                  `Note : ${entry.label} — cliquez pour sélectionner son passage, double-cliquez pour le menu du passage (énoncé expérientiel, réponse, code…), clic droit pour ouvrir la note`
+                                )
                           }
                           onMouseEnter={() => setHovered([entry.key])}
                           onMouseLeave={() => setHovered([])}
-                          onClick={() => (entry.kind === 'code' ? selectEntry(entry) : setInspectedNoteId(entry.refId))}
+                          // A note's name works as a code's: a passage with only
+                          // notes on it (IPA's exploratory notes) isn't highlighted
+                          // in the text, so its menu — where an experiential
+                          // statement is drawn from those notes — opens from here.
+                          onClick={() => selectEntry(entry)}
                           onDoubleClick={(e) =>
-                            entry.kind === 'code' && openMenu(entry.segment, [entry.key], e.clientX, e.clientY)
+                            openMenu(entry.segment, entry.kind === 'code' ? [entry.key] : [], e.clientX, e.clientY)
                           }
                           // Right-click opens the code or note, as on the board.
                           onContextMenu={(e) => {
@@ -626,6 +765,11 @@ function DocumentReader(): JSX.Element {
                                 <span className="block whitespace-pre-wrap font-medium text-slate-800">{entry.note.question}</span>
                               )}
                               <span className="block whitespace-pre-wrap text-slate-700">{entry.note.text}</span>
+                              {entry.note.sources && entry.note.sources.length > 0 && (
+                                <span className="block text-[10px] text-slate-400">
+                                  ← {t('from', 'tiré de')} {entry.note.sources.join(', ')}
+                                </span>
+                              )}
                             </span>
                           ) : (
                             <span className="truncate">{entry.label}</span>
@@ -661,90 +805,33 @@ function DocumentReader(): JSX.Element {
                   </div>
                 </>
               )}
-              <p data-paragraph-index={i} className={showMargin ? 'min-w-0 flex-1' : undefined}>
-                {runs.map((run, runIndex) => {
-                  const isActive = run.codingIds.includes(ACTIVE_MARKER)
-                  const realCodingIds = run.codingIds.filter((id) => id !== ACTIVE_MARKER)
-
-                  if (realCodingIds.length === 0 && !isActive) {
-                    return <span key={runIndex}>{run.text}</span>
-                  }
-
-                  const primaryEntry =
-                    realCodingIds.length > 0
-                      ? codingsWithSegments.find((c) => c.coding.id === realCodingIds[0])
-                      : undefined
-                  const color = primaryEntry ? codeById.get(primaryEntry.coding.codeId)?.color : undefined
-                  const hoveredId = realCodingIds.find((id) => hovered.includes(id))
-                  const hoveredColor = hoveredId
-                    ? codeById.get(codingsWithSegments.find((c) => c.coding.id === hoveredId)?.coding.codeId ?? '')?.color
-                    : undefined
-                  const title =
-                    realCodingIds.length > 0
-                      ? realCodingIds
-                          .map((id) => {
-                            const c = codingsWithSegments.find((cs) => cs.coding.id === id)
-                            return c ? codeById.get(c.coding.codeId)?.name : undefined
-                          })
-                          .filter(Boolean)
-                          .join(', ') + ' — double-click for the menu (add, remove, note…), right-click to open the code'
-                      : 'Click to add codes/items/notes — click again to cancel'
-
-                  return (
-                    <mark
-                      key={runIndex}
-                      data-active-span={isActive || undefined}
-                      data-coded={primaryEntry ? true : undefined}
-                      style={{
-                        backgroundColor: color ? `${color}55` : isActive ? '#fde68a80' : undefined,
-                        ...(hoveredColor && !isActive ? { outline: `2px solid ${hoveredColor}`, outlineOffset: 1 } : {})
-                      }}
-                      onMouseEnter={() => realCodingIds.length > 0 && setHovered(realCodingIds)}
-                      onMouseLeave={() => realCodingIds.length > 0 && setHovered([])}
-                      className={`cursor-pointer rounded-sm ${
-                        isActive ? 'outline-dashed outline-2 outline-amber-500 outline-offset-1' : ''
-                      }`}
-                      title={title}
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        setSelectionButton(null)
-                        if (primaryEntry) {
-                          // Re-activate this exact segment: shows what's already
-                          // on it (via the codebook/notes panels) *and* re-arms
-                          // Apply/note actions so more can be added to it.
-                          const { segment } = primaryEntry
-                          setActiveSpan({
-                            documentId: segment.documentId,
-                            start: segment.start,
-                            end: segment.end,
-                            text: segment.text
-                          })
-                        } else if (isActive) {
-                          clearActiveSpan()
-                        }
-                      }}
-                      onDoubleClick={(e) => {
-                        e.stopPropagation()
-                        // The menu acts on the run's first passage (the one
-                        // whose color shows) and lists every code on the spot.
-                        if (primaryEntry) openMenu(primaryEntry.segment, realCodingIds, e.clientX, e.clientY)
-                      }}
-                      // Right-click opens the code, as on the board.
-                      onContextMenu={(e) => {
-                        if (!primaryEntry) return
-                        e.preventDefault()
-                        e.stopPropagation()
-                        setInspectedCodeId(primaryEntry.coding.codeId)
-                      }}
-                    >
-                      {run.text}
-                    </mark>
-                  )
-                })}
+              <p
+                data-paragraph-index={i}
+                data-number={numbering === 'paragraph' ? `§${i + 1}` : undefined}
+                className={`${showMargin ? 'min-w-0 flex-1' : ''} ${
+                  numbering === 'none'
+                    ? ''
+                    : `relative pl-10 before:absolute before:left-0 before:top-0.5 before:text-[10px] before:text-slate-400 before:content-[attr(data-number)] ${
+                        // Room for a whole numbered line (LINE_WIDTH characters).
+                        numbering === 'line' ? 'min-w-[30rem]' : ''
+                      }`
+                }`}
+              >
+                {numbering === 'line'
+                  ? splitRunsIntoLines(runs, lineStarts[i]).map((line, lineIndex) => (
+                      <span
+                        key={lineIndex}
+                        data-line={lineNumbers[i] + lineIndex}
+                        className="relative block before:absolute before:-left-10 before:top-0.5 before:w-8 before:text-right before:text-[10px] before:text-slate-400 before:content-[attr(data-line)]"
+                      >
+                        {line.map((run, k) => renderRun(run, `${lineIndex}-${k}`))}
+                      </span>
+                    ))
+                  : runs.map((run, runIndex) => renderRun(run, runIndex))}
               </p>
               <button
                 className="absolute right-0 top-0 hidden text-xs text-slate-300 hover:text-slate-600 group-hover:block"
-                title="Edit this paragraph's text"
+                title={t("Edit this paragraph's text", 'Modifier le texte de ce paragraphe')}
                 onClick={() => startEditingParagraph(i)}
               >
                 ✎

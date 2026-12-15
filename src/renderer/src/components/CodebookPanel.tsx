@@ -209,6 +209,8 @@ function CodebookPanel(): JSX.Element {
           onChange={(e) => setNewKind(e.target.value as TagKind | 'cluster')}
         >
           <option value="code">{t('Code', 'Code')}</option>
+          {/* Inventory items: the comprehensive interview's (and the free mode's). */}
+          {features.items && <option value="item">{t('Item', 'Item')}</option>}
           <option value="cluster">{t('Cluster', 'Cluster')}</option>
         </select>
         {newKind === 'cluster' && (

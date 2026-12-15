@@ -54,6 +54,8 @@ import {
   setCategoryDefinition as setCategoryDefinitionOp,
   setCategoryGroupTheme as setCategoryGroupThemeOp,
   setCategorySynthesis as setCategorySynthesisOp,
+  mergeQuestions as mergeQuestionsOp,
+  splitQuestion as splitQuestionOp,
   updateClusterLink as updateClusterLinkOp
 } from '@shared/categoryOps'
 import {
@@ -221,6 +223,10 @@ interface ProjectState {
   /** A cluster standing for one interview: its participant's folder (IPA). */
   createFolder: (documentId: string, name: string, color: string) => string | null
   setCategorySynthesis: (categoryId: string, synthesis: string) => void
+  /** AQA: merge one question into another (see categoryOps). */
+  mergeQuestions: (fromId: string, intoId: string) => void
+  /** AQA: split some answers off a question into a new one beside it. */
+  splitQuestion: (fromId: string, name: string, noteIds: string[], color: string) => string | null
   /** Paragraph or line numbers in the reader, and how passages are cited. */
   setNumbering: (numbering: 'none' | 'paragraph' | 'line') => void
   reparentCategory: (categoryId: string, parentCategoryId: string | null) => void
@@ -818,6 +824,16 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   },
   setCategoryGroupTheme: (categoryId, groupTheme) =>
     get().updateProject((data) => setCategoryGroupThemeOp(data, categoryId, groupTheme)),
+  mergeQuestions: (fromId, intoId) => get().updateProject((data) => mergeQuestionsOp(data, fromId, intoId)),
+
+  splitQuestion: (fromId, name, noteIds, color) => {
+    const { data } = get()
+    if (!data) return null
+    const result = splitQuestionOp(data, fromId, name, noteIds, color)
+    if (result.categoryId) get().updateProject(() => result.data)
+    return result.categoryId
+  },
+
   setCategorySynthesis: (categoryId, synthesis) =>
     get().updateProject((data) => setCategorySynthesisOp(data, categoryId, synthesis)),
   setNumbering: (numbering) => get().updateProject((data) => ({ ...data, numbering })),

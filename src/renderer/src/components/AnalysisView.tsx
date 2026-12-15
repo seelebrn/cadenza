@@ -13,6 +13,7 @@ import ComparisonView from './ComparisonView'
 import CooccurrenceView from './CooccurrenceView'
 import IpaWorkshopView from './IpaWorkshopView'
 import AqaWorkspaceView from './AqaWorkspaceView'
+import JournalView from './JournalView'
 
 const TABS: Array<{ id: AnalysisTab; en: string; fr: string }> = [
   { id: 'retrieval', en: 'Retrieval', fr: 'Extraits' },
@@ -21,7 +22,8 @@ const TABS: Array<{ id: AnalysisTab; en: string; fr: string }> = [
   { id: 'compare', en: 'Compare cases', fr: 'Comparer les cas' },
   { id: 'ipa', en: 'IPA: PETs → GETs', fr: 'IPA : TEP → TEG' },
   { id: 'aqa', en: 'AQA: questions', fr: 'AQA : questions' },
-  { id: 'cooccurrence', en: 'Co-occurrence', fr: 'Cooccurrences' }
+  { id: 'cooccurrence', en: 'Co-occurrence', fr: 'Cooccurrences' },
+  { id: 'journal', en: 'Journal', fr: 'Journal' }
 ]
 
 function AnalysisView(): JSX.Element {
@@ -75,6 +77,8 @@ function AnalysisView(): JSX.Element {
           <IpaWorkshopView />
         ) : analysisTab === 'cooccurrence' ? (
           <CooccurrenceView />
+        ) : analysisTab === 'journal' ? (
+          <JournalView />
         ) : (
           <ComparisonView />
         )}

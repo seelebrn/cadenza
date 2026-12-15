@@ -112,7 +112,7 @@ function RightSidebar(): JSX.Element {
           }`}
           onClick={() => setActiveTab('codes')}
         >
-          {t('Codes & items', 'Codes et items')}
+          {features.items ? t('Codes & items', 'Codes et items') : t('Codes', 'Codes')}
         </button>
       )}
       <button

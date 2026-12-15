@@ -505,7 +505,7 @@ function DocumentReader(): JSX.Element {
       )}
       <div className="mb-2 flex items-baseline justify-between gap-4">
         <p className="text-xs uppercase tracking-wide text-slate-400">
-          {document.sourceFormat} ·{' '}
+          {document.sourceFormat === 'manual' ? t('typed in', 'saisi') : document.sourceFormat} ·{' '}
           {plural(language, document.paragraphs.length, t('paragraph', 'paragraphe'), t('paragraphs', 'paragraphes'))}{' '}
           · {t('imported', 'importé le')}{' '}
           {new Date(document.importedAt).toLocaleString(dateLocale(language))}

@@ -404,9 +404,14 @@ function BoardView(): JSX.Element {
       const type = data.notes.find((n) => n.id === noteId)?.noteCategoryId
       return type !== null && type !== undefined && statementTypeIds.has(type)
     }
+    // "Statements only" means just that: no exploratory notes, and no codes
+    // either (a project switched to IPA keeps its codes, hidden elsewhere).
     const notes = statementsOnly ? data.notes.filter((n) => isStatement(n.id)) : data.notes
-    const explicit = statementsOnly ? explicitItems.filter((i) => i.refType !== 'note' || isStatement(i.refId)) : explicitItems
-    return getVisibleBoardItems(currentBoard, explicit, data.codes, notes, data.categories, clusters, links)
+    const codes = statementsOnly ? [] : data.codes
+    const explicit = statementsOnly
+      ? explicitItems.filter((i) => (i.refType === 'note' ? isStatement(i.refId) : i.refType !== 'code'))
+      : explicitItems
+    return getVisibleBoardItems(currentBoard, explicit, codes, notes, data.categories, clusters, links)
   }, [data, currentBoard, explicitItems, clusters, links, statementsOnly, statementTypeIds])
 
   // Map mode (below MAP_ZOOM): the cards filed in a cluster on this board
@@ -1784,7 +1789,7 @@ function BoardView(): JSX.Element {
               )}
               onClick={() => addAllClustersToBoard(currentBoard.id, true)}
             >
-              {t('+ Add all clusters and items', '+ Ajouter tous les clusters et items')}
+              {t('+ Add all clusters and items', '+ Ajouter tous les clusters et leurs cartes')}
             </button>
           </>
         )}
@@ -1878,8 +1883,8 @@ function BoardView(): JSX.Element {
               className={`rounded border px-1.5 py-0.5 ${statementsOnly ? 'border-slate-700 bg-slate-700 text-white' : 'border-slate-300 hover:bg-slate-100'}`}
               aria-pressed={statementsOnly}
               title={t(
-                'Show only the experiential statements, without the exploratory notes they are drawn from',
-                'N’afficher que les énoncés expérientiels, sans les notes exploratoires dont ils sont tirés'
+                'Show only the experiential statements, without the exploratory notes they are drawn from (nor codes)',
+                'N’afficher que les énoncés expérientiels, sans les notes exploratoires dont ils sont tirés (ni codes)'
               )}
               onClick={() => {
                 const next = !statementsOnlyChoice

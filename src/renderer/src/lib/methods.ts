@@ -18,19 +18,22 @@ export interface MethodFeatures {
   questions: boolean
   /** IPA: experiential statements, participant folders. */
   ipa: boolean
+  /** Inventory items (beside codes): the comprehensive interview's, and the free mode's. */
+  items: boolean
   analysisTabs: AnalysisTab[]
   exportModes: ExportMode[]
   draftAxes: ResultsDraftAxis[]
 }
 
-const ALL_TABS: AnalysisTab[] = ['retrieval', 'search', 'categories', 'compare', 'ipa', 'aqa', 'cooccurrence']
+const ALL_TABS: AnalysisTab[] = ['retrieval', 'search', 'categories', 'compare', 'ipa', 'aqa', 'cooccurrence', 'journal']
 
 export const FEATURES: Record<Method, MethodFeatures> = {
   thematic: {
     codes: true,
     questions: false,
     ipa: false,
-    analysisTabs: ['retrieval', 'search', 'categories', 'compare', 'cooccurrence'],
+    items: false,
+    analysisTabs: ['retrieval', 'search', 'categories', 'compare', 'cooccurrence', 'journal'],
     exportModes: ['standard', 'draft'],
     draftAxes: ['theme', 'case']
   },
@@ -38,7 +41,8 @@ export const FEATURES: Record<Method, MethodFeatures> = {
     codes: false,
     questions: false,
     ipa: true,
-    analysisTabs: ['retrieval', 'search', 'compare', 'ipa'],
+    items: false,
+    analysisTabs: ['retrieval', 'search', 'compare', 'ipa', 'journal'],
     exportModes: ['ipa', 'draft', 'standard'],
     draftAxes: ['ipa']
   },
@@ -46,14 +50,27 @@ export const FEATURES: Record<Method, MethodFeatures> = {
     codes: true,
     questions: true,
     ipa: false,
-    analysisTabs: ['aqa', 'retrieval', 'search', 'compare'],
+    items: false,
+    analysisTabs: ['aqa', 'retrieval', 'search', 'compare', 'journal'],
     exportModes: ['draft', 'standard'],
     draftAxes: ['question']
+  },
+  // The comprehensive interview (Kaufmann): each case read in its own logic,
+  // then cases set side by side; items as an inventory beside codes.
+  kaufmann: {
+    codes: true,
+    questions: false,
+    ipa: false,
+    items: true,
+    analysisTabs: ['compare', 'retrieval', 'search', 'categories', 'journal'],
+    exportModes: ['draft', 'standard'],
+    draftAxes: ['case', 'theme']
   },
   free: {
     codes: true,
     questions: true,
     ipa: true,
+    items: true,
     analysisTabs: ALL_TABS,
     exportModes: ['standard', 'draft', 'ipa'],
     draftAxes: ['theme', 'case', 'ipa', 'question']
@@ -76,6 +93,8 @@ export function methodLabel(method: Method, t: Translate): string {
       return t('IPA (interpretative phenomenological analysis)', 'IPA (analyse phénoménologique interprétative)')
     case 'aqa':
       return t('AQA (analysis through analytic questioning)', 'AQA (analyse par questionnement analytique)')
+    case 'kaufmann':
+      return t('Comprehensive interview (Kaufmann)', 'Entretien compréhensif (Kaufmann)')
     case 'free':
       return t('Free (every tool)', 'Libre (tous les outils)')
   }
@@ -89,6 +108,8 @@ export function methodShortLabel(method: Method, t: Translate): string {
       return 'IPA'
     case 'aqa':
       return 'AQA'
+    case 'kaufmann':
+      return 'Kaufmann'
     case 'free':
       return t('Free', 'Libre')
   }
@@ -111,10 +132,12 @@ export function methodHint(method: Method, t: Translate): string {
         'A canevas of questions, answers written on the passages, a synthetic answer per question.',
         'Un canevas de questions, des réponses écrites sur les passages, une réponse synthétique par question.'
       )
-    case 'free':
+    case 'kaufmann':
       return t(
-        'Every tool, for the comprehensive interview, mixed methods, or anything else.',
-        "Tous les outils, pour l'entretien compréhensif, les méthodes mixtes ou tout le reste."
+        'Each case first: codes and inventory items, interpretive sheets, cases set side by side, a draft by case.',
+        "Chaque cas d'abord : codes et items d'inventaire, fiches interprétatives, cas mis côte à côte, brouillon par cas."
       )
+    case 'free':
+      return t('Every tool, for mixed methods or anything else.', 'Tous les outils, pour les méthodes mixtes ou tout le reste.')
   }
 }

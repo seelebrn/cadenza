@@ -146,8 +146,10 @@ export interface CategoryRecord {
   folderFor?: string
   /** A question's earlier wordings, oldest first, each with when it was
    * replaced: how the AQA canevas evolved (Paillé & Mucchielli), kept for
-   * the method section. Recorded on renaming a question-cluster. */
-  formerNames?: Array<{ name: string; until: ISODateString }>
+   * the method section. Recorded on renaming a question-cluster, and on
+   * merging one question into another ('merged': the question absorbed) or
+   * splitting one ('split': the question this one came out of). */
+  formerNames?: Array<{ name: string; until: ISODateString; kind?: 'merged' | 'split' }>
   /** The synthetic answer written for a question (AQA workspace); it opens
    * the question's section in the results draft. */
   synthesis?: string
@@ -271,7 +273,7 @@ export interface ProjectData {
   numbering?: 'none' | 'paragraph' | 'line'
   /** The analysis method the project is set up for (see methods.ts);
    * absent in projects made before methods existed: everything shows. */
-  method?: 'thematic' | 'ipa' | 'aqa' | 'free'
+  method?: 'thematic' | 'ipa' | 'aqa' | 'kaufmann' | 'free'
 }
 
 export interface RecentProjectEntry {

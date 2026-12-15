@@ -10,13 +10,17 @@ import { nanoid } from 'nanoid'
 import type { CategoryRecord, NoteCategoryDef, ProjectData } from './types'
 import { isStatementCategory, STATEMENT_CATEGORY_COLOR, STATEMENT_CATEGORY_NAME } from './ipaStatements'
 
-export type Method = 'thematic' | 'ipa' | 'aqa' | 'free'
+export type Method = 'thematic' | 'ipa' | 'aqa' | 'kaufmann' | 'free'
 
-export const METHODS: Method[] = ['thematic', 'ipa', 'aqa', 'free']
+export const METHODS: Method[] = ['thematic', 'ipa', 'aqa', 'kaufmann', 'free']
 
 export function projectMethod(data: Pick<ProjectData, 'method'>): Method {
   return data.method ?? 'free'
 }
+
+// A reflexive journal: every method asks the researcher to keep track of
+// their own position and decisions.
+const REFLEXIVE = { name: 'Note réflexive', color: '#0ea5e9' }
 
 const EXPLORATORY = [
   { name: 'Note Descriptive', color: '#22c55e' },
@@ -28,12 +32,14 @@ const EXPLORATORY = [
  * the rest of the seeded catalog; the student can rename them). */
 export const METHOD_NOTE_TYPES: Record<Method, Array<{ name: string; color: string }>> = {
   // Reflexive thematic analysis: a reflexive journal, memo by memo.
-  thematic: [{ name: 'Note réflexive', color: '#0ea5e9' }],
-  // IPA: exploratory comments of three kinds, and experiential statements.
-  ipa: [...EXPLORATORY, { name: STATEMENT_CATEGORY_NAME, color: STATEMENT_CATEGORY_COLOR }],
-  // AQA: question-and-answer notes need no type.
-  aqa: [],
-  free: [...EXPLORATORY, { name: STATEMENT_CATEGORY_NAME, color: STATEMENT_CATEGORY_COLOR }]
+  thematic: [REFLEXIVE],
+  // IPA: exploratory comments of three kinds, experiential statements, and the journal.
+  ipa: [...EXPLORATORY, { name: STATEMENT_CATEGORY_NAME, color: STATEMENT_CATEGORY_COLOR }, REFLEXIVE],
+  // AQA: question-and-answer notes need no type; the journal does.
+  aqa: [REFLEXIVE],
+  // The comprehensive interview: interpretive sheets (fiches) case by case, and the journal.
+  kaufmann: [{ name: 'Fiche interprétative', color: '#d97706' }, REFLEXIVE],
+  free: [...EXPLORATORY, { name: STATEMENT_CATEGORY_NAME, color: STATEMENT_CATEGORY_COLOR }, REFLEXIVE]
 }
 
 function sameName(a: string, b: string): boolean {

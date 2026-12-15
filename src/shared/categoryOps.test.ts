@@ -11,6 +11,8 @@ import {
   getCategoryDepth,
   getDescendantCategoryIds,
   isCategoryMember,
+  mergeQuestions,
+  splitQuestion,
   reconcileSoleCategoryMembership,
   removeCodeFromCategory,
   removeMemberByRefType,
@@ -407,5 +409,55 @@ describe('cluster links', () => {
     const next = deleteClusterLink(withTwo.data, withTwo.linkId)
     expect(next.clusterLinks).toHaveLength(1)
     expect(next.clusterLinks[0].label).toBe('x')
+  })
+})
+
+describe('AQA: merging and splitting questions', () => {
+  const q = (id: string, overrides: Partial<CategoryRecord> = {}): CategoryRecord => ({
+    ...makeCategory(id),
+    kind: 'question' as const,
+    ...overrides
+  })
+
+  it('merges one question into another, keeping its answers, sub-questions and wording', () => {
+    const data = makeData([
+      q('A', { name: 'What scares them?', noteIds: ['n1', 'n2'], synthesis: 'Fear of harm.', formerNames: [{ name: 'Fears?', until: '1' }] }),
+      q('B', { name: 'What worries them?', noteIds: ['n2', 'n3'], synthesis: 'Worry about judgement.' }),
+      q('A1', { name: 'At night?', parentCategoryId: 'A' })
+    ])
+    const merged = mergeQuestions(data, 'A', 'B')
+    expect(merged.categories.map((c) => c.id)).toEqual(['B', 'A1'])
+    const b = merged.categories.find((c) => c.id === 'B')!
+    expect(b.noteIds).toEqual(['n2', 'n3', 'n1'])
+    expect(b.synthesis).toBe('Worry about judgement.\n\nFear of harm.')
+    expect(b.formerNames?.map((f) => [f.name, f.kind])).toEqual([
+      ['Fears?', 'merged'],
+      ['What scares them?', 'merged']
+    ])
+    expect(merged.categories.find((c) => c.id === 'A1')?.parentCategoryId).toBe('B')
+  })
+
+  it('merging a split question back leaves no trace of the split in the history', () => {
+    const data = makeData([q('A', { name: 'Origin', noteIds: ['n1', 'n2'] })])
+    const { data: split, categoryId } = splitQuestion(data, 'A', 'Offshoot', ['n2'], '#000')
+    const back = mergeQuestions(split, categoryId!, 'A')
+    expect(back.categories.find((c) => c.id === 'A')?.formerNames?.map((f) => f.name)).toEqual(['Offshoot'])
+  })
+
+  it('does not merge a question into one of its own sub-questions', () => {
+    const data = makeData([q('A'), q('A1', { parentCategoryId: 'A' })])
+    expect(mergeQuestions(data, 'A', 'A1')).toBe(data)
+  })
+
+  it('splits chosen answers off into a new question beside it', () => {
+    const data = makeData([q('P'), q('A', { name: 'What scares them?', noteIds: ['n1', 'n2', 'n3'], parentCategoryId: 'P' })])
+    const { data: split, categoryId } = splitQuestion(data, 'A', 'What reassures them?', ['n2', 'n9'], '#000')
+    const created = split.categories.find((c) => c.id === categoryId)!
+    expect(created.name).toBe('What reassures them?')
+    expect(created.kind).toBe('question')
+    expect(created.parentCategoryId).toBe('P')
+    expect(created.noteIds).toEqual(['n2'])
+    expect(created.formerNames?.map((f) => [f.name, f.kind])).toEqual([['What scares them?', 'split']])
+    expect(split.categories.find((c) => c.id === 'A')?.noteIds).toEqual(['n1', 'n3'])
   })
 })

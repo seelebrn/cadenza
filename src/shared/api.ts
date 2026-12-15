@@ -27,7 +27,7 @@ export interface RestoreBackupResult {
 /** The renderer-facing surface exposed via contextBridge as `window.api`. */
 export interface CadenzaApi {
   project: {
-    create: (name: string, method?: 'thematic' | 'ipa' | 'aqa' | 'free') => Promise<ProjectData>
+    create: (name: string, method?: 'thematic' | 'ipa' | 'aqa' | 'kaufmann' | 'free') => Promise<ProjectData>
     openDialog: () => Promise<OpenProjectResult | null>
     openPath: (filePath: string) => Promise<OpenProjectResult>
     /** Saves to filePath; if null, falls back to a save-as dialog. Null return = user canceled. */
@@ -44,7 +44,7 @@ export interface CadenzaApi {
     /** Shows a save dialog, copies the bundled example project to that path,
      * and opens the copy. Null = user canceled. */
     /** The example project of a method (thematic, IPA, AQA, or the mixed one for free). */
-    openExample: (method?: 'thematic' | 'ipa' | 'aqa' | 'free') => Promise<OpenProjectResult | null>
+    openExample: (method?: 'thematic' | 'ipa' | 'aqa' | 'kaufmann' | 'free') => Promise<OpenProjectResult | null>
     /** Every automatic backup on file for this project, oldest first. See
      * main/backups.ts for the retention policy. */
     listBackups: (projectId: string) => Promise<BackupEntry[]>

@@ -4,7 +4,36 @@ All notable changes to Cadenza are documented here, most recent first. This is t
 short, user-facing version — see `DEVLOG.md` for the full narrated development log
 (what was reported, why each fix happened, and how it was verified).
 
-## [Unreleased]
+## [0.13.0] - 2026-12-15
+
+### Added
+- **A fourth method: the comprehensive interview (Kaufmann).** Codes and inventory items, an
+  *interpretive sheet* note type for each case, *Compare cases* first in Analysis, a results draft by
+  case or by theme — and its own example project. Items now show only in this method and in *free*.
+- **A reflexive journal, in every method.** *Analysis › Journal* gathers the reflexive notes and the
+  notes on the whole project, month by month, with a field for a new entry. Every method now has the
+  *Reflexive note* type (examples included).
+- **AQA: split and merge questions.** *Split…* moves some answers into a new question beside it;
+  *Merge…* folds a question into another (answers, sub-questions, synthetic answer). Both stay in the
+  question's history and in the exports.
+- **IPA: finer moves in the PETs → GETs workshop.** From an unfolded PET, drag a sub-theme onto a GET
+  (it becomes a PET of its own there) or a single statement (it joins the participant's PET in that
+  GET, or a new one).
+
+### Changed
+- **IPA: the Notes tab folds the exploratory notes not yet drawn into a statement** into one group
+  under the tree, so the folders, PETs and GETs stay in view (a search still shows them in place).
+- **The guide is fully in French**, with new screenshots, and covers the Kaufmann method, the journal,
+  splitting and merging questions.
+- Labels: *Codes* rather than *Codes & items* where a method has no items; *typed in* rather than
+  *MANUAL* for a document written in the app.
+
+### Fixed
+- **The Notes tab no longer looks empty when no interview is open.** Its *This doc* filter, on by
+  default, showed nothing until a document was opened, so right after opening a project every note
+  seemed missing. With no interview open, every note shows (and *This doc* waits for one).
+- **IPA's *Statements only* also hides codes on the board**: a project switched to IPA keeps its codes,
+  hidden everywhere else.
 
 ## [0.12.2] - 2026-12-15
 

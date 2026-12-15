@@ -59,17 +59,17 @@ need only one of them, and you can ignore everything else (`.blockmap`, `.yml`,
 
 | Your computer | File to click | Size |
 |---|---|---|
-| **Windows** 10 or 11 | `Cadenza-Setup-0.12.2.exe` | about 90 MB |
-| **Mac** with an Apple chip (M1, M2, M3, M4) | `Cadenza-0.12.2-arm64.dmg` | about 110 MB |
-| **Linux** | `Cadenza-0.12.2.AppImage` | about 130 MB |
+| **Windows** 10 or 11 | `Cadenza-Setup-0.13.0.exe` | about 90 MB |
+| **Mac** with an Apple chip (M1, M2, M3, M4) | `Cadenza-0.13.0-arm64.dmg` | about 110 MB |
+| **Linux** | `Cadenza-0.13.0.AppImage` | about 130 MB |
 
-The number in the name (0.12.2 here) is the version; yours may be higher. Your browser saves the
+The number in the name (0.13.0 here) is the version; yours may be higher. Your browser saves the
 file in your **Downloads** folder.
 
 - *Not sure which Mac you have?* Apple menu → **About This Mac**. If the line says **Chip:
   Apple M…**, the file above is the right one. If it says **Processor: Intel**, Cadenza has no
   build for that Mac yet.
-- *On Windows, can't or don't want to install?* Take `Cadenza-0.12.2.exe` (without "Setup")
+- *On Windows, can't or don't want to install?* Take `Cadenza-0.13.0.exe` (without "Setup")
   instead. It is the same app in portable form: it runs when you double-click it, with nothing
   installed, and can live on a USB stick.
 
@@ -144,18 +144,18 @@ dizaine de fichiers apparaissent. Un seul vous concerne ; ignorez tous les autre
 
 | Votre ordinateur | Fichier à cliquer | Taille |
 |---|---|---|
-| **Windows** 10 ou 11 | `Cadenza-Setup-0.12.2.exe` | environ 90 Mo |
-| **Mac** à puce Apple (M1, M2, M3, M4) | `Cadenza-0.12.2-arm64.dmg` | environ 110 Mo |
-| **Linux** | `Cadenza-0.12.2.AppImage` | environ 130 Mo |
+| **Windows** 10 ou 11 | `Cadenza-Setup-0.13.0.exe` | environ 90 Mo |
+| **Mac** à puce Apple (M1, M2, M3, M4) | `Cadenza-0.13.0-arm64.dmg` | environ 110 Mo |
+| **Linux** | `Cadenza-0.13.0.AppImage` | environ 130 Mo |
 
-Le nombre dans le nom (ici 0.12.2) est le numéro de version ; le vôtre peut être plus élevé. Le
+Le nombre dans le nom (ici 0.13.0) est le numéro de version ; le vôtre peut être plus élevé. Le
 navigateur enregistre le fichier dans votre dossier **Téléchargements**.
 
 - *Vous ne savez pas quel Mac vous avez ?* Menu Pomme → **À propos de ce Mac**. Si la ligne
   indique **Puce : Apple M…**, le fichier ci-dessus est le bon. Si elle indique **Processeur :
   Intel**, Cadenza n'existe pas encore pour ce Mac.
 - *Sous Windows, vous ne pouvez pas ou ne voulez pas installer ?* Prenez plutôt
-  `Cadenza-0.12.2.exe` (sans « Setup »). C'est la même application en version portable : elle
+  `Cadenza-0.13.0.exe` (sans « Setup »). C'est la même application en version portable : elle
   se lance d'un double-clic, sans rien installer, et peut rester sur une clé USB.
 
 **4. Installez.**
@@ -215,10 +215,12 @@ analyse par questionnement analytique.
 ## What it's for
 
 **Set up for your method.** A project starts by choosing its method — thematic analysis
-(inductive / reflexive), IPA, AQA, or free — and only that method's tools show: codes, clusters and
-reflexive notes for thematic analysis; exploratory notes, experiential statements and the
-personal-to-group themes workshop, with line numbers, for IPA; the canevas of questions and its
-answers for AQA. The method can be changed at any time; nothing is ever removed. The interface is in
+(inductive / reflexive), IPA, AQA, the comprehensive interview (Kaufmann), or free — and only that
+method's tools show: codes, clusters and reflexive notes for thematic analysis; exploratory notes,
+experiential statements and the personal-to-group themes workshop, with line numbers, for IPA; the
+canevas of questions and its answers for AQA; codes, inventory items, an interpretive sheet for each
+case and case comparison first for Kaufmann. Each method comes with its own example project. The
+method can be changed at any time; nothing is ever removed. The interface is in
 French by default, or in English.
 
 **Coding is one lens among several, not the privileged one.** Codes, lightweight inventory
@@ -309,15 +311,19 @@ between clusters and one-click tree or radial layouts — useful for building a 
 - **AQA: questions** — the canevas of analytic questions (Paillé & Mucchielli) with how much of the
   corpus each one's answers cover, the answers still to file, each question's answers interview by
   interview, a synthetic answer to write (taken up by the results draft), and the question's earlier
-  wordings.
+  wordings. A question can be split (some answers move to a new question beside it) or merged into
+  another; both stay in its history and in the exports.
 - **IPA: PETs → GETs** — a workshop for step 7 of IPA: each participant's personal experiential themes
   in a column, gathered by drag-and-drop into group experiential themes that show which participants
-  they gather, with a memo for each.
+  they gather, with a memo for each. A sub-theme or a single statement can be dragged onto a GET on
+  its own.
 - **Compare cases** — a clusters × cases table (IPA's group experiential themes: who contributes to
   each theme, and how many participants it gathers) and a side-by-side contrast of one cluster or code
   across interviews (Kaufmann). Record **case attributes**
   (role, site, age band…) under a document's title, and both views can group cases by one —
   what do the nurses say vs. the managers.
+- **Journal** — a reflexive journal, in every method: the reflexive notes and the notes on the whole
+  project, month by month, with a field for a new entry.
 - **Co-occurrence** — a codes × codes table of how often two codes land on the same passage;
   click a cell to read the shared passages.
 

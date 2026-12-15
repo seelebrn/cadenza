@@ -4408,3 +4408,27 @@ made before methods, hence in free mode, where everything shows. Hiding them per
 thematic analysis). A project without a method now opens with a banner offering thematic analysis,
 IPA, AQA, keeping every tool (recorded as free), or later; the mixed example records "free" so it
 isn't asked. Checked on a copy of an older project. 630 tests pass.
+
+### Kaufmann, a reflexive journal, splitting and merging questions (2026-12-15)
+
+From the user's trying of 0.12.2:
+- The Notes tab looked empty right after opening a project: its *This doc* filter, on by default,
+  matched nothing until an interview was open. With none open, every note shows and *This doc* is
+  greyed out. In IPA, *Statements only* now also hides codes on the board.
+- IPA: the exploratory notes not yet drawn into a statement fold into one group at the bottom of
+  the Notes tab, so the folders, PETs and GETs stay in view (a search still shows them in place).
+- A reflexive journal in every method (`lib/journal.ts`, `JournalView.tsx`, *Analysis › Journal*):
+  the reflexive notes and the notes on the whole project, month by month, with a field for a new
+  entry. Every method now seeds the *Reflexive note* type.
+- A fourth method, `'kaufmann'`: items, an *interpretive sheet* note type, *Compare cases* first in
+  Analysis, a results draft by case or by theme, and its example project
+  (`example-kaufmann.qdaproj`). Items now show only in Kaufmann and free (`features.items`).
+- AQA: *Split…* and *Merge…* on a question (`splitQuestion`, `mergeQuestions` in `categoryOps.ts`,
+  `AqaQuestionDialogs.tsx`). The question's history keeps both, with `kind: 'merged' | 'split'` in
+  `formerNames`, and the exports show them.
+- IPA, PETs → GETs workshop: from an unfolded PET, a sub-theme or a single statement can be dragged
+  onto a GET on its own.
+- The guide is entirely in French, with 8 new screenshots, at version 0.13. Labels: *Codes* rather
+  than *Codes & items* where a method has no items, *typed in* rather than *MANUAL*, *cards* rather
+  than *items* on the board.
+- 636 tests pass; type-check clean; each change tried in the app.

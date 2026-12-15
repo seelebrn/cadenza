@@ -10,6 +10,7 @@ import { getAttributeNames, getAttributeValues } from '@shared/documentOps'
 import { buildPassageSheet, buildQuerySheet } from '@shared/spreadsheet'
 import type { CodeNode } from '@shared/types'
 import { dateLocale, plural, useLanguage, useT } from '../lib/i18n'
+import { useFeatures } from '../lib/methods'
 
 /** Passages rendered at once; more on demand, so a project with thousands
  * of codings doesn't stall the view. */
@@ -84,6 +85,7 @@ function CodeAdder({
 }
 
 function RetrievalView(): JSX.Element | null {
+  const hasItems = useFeatures().items
   const data = useProjectStore((s) => s.data)
   const goToPassage = useWorkspaceUiStore((s) => s.goToPassage)
   const t = useT()
@@ -211,7 +213,7 @@ function RetrievalView(): JSX.Element | null {
           className={mode === 'codes' ? 'font-semibold text-slate-900' : 'text-slate-400 hover:text-slate-600'}
           onClick={() => setMode('codes')}
         >
-          {t('By code / item', 'Par code / item')}
+          {hasItems ? t('By code / item', 'Par code / item') : t('By code', 'Par code')}
         </button>
         <button
           className={mode === 'notes' ? 'font-semibold text-slate-900' : 'text-slate-400 hover:text-slate-600'}

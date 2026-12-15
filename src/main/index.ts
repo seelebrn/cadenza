@@ -40,7 +40,8 @@ const QDPX_FILE_FILTERS = (): Electron.FileFilter[] => [
 function sampleProjectPath(method?: Method): string {
   const base = isDev ? join(app.getAppPath(), 'resources') : process.resourcesPath
   // One example per method; the free mode keeps the mixed one.
-  const file = method === 'thematic' || method === 'ipa' || method === 'aqa' ? `example-${method}.qdaproj` : 'example.qdaproj'
+  const file =
+    method === 'thematic' || method === 'ipa' || method === 'aqa' || method === 'kaufmann' ? `example-${method}.qdaproj` : 'example.qdaproj'
   return join(base, 'sample-projects', file)
 }
 
@@ -187,7 +188,16 @@ function registerProjectHandlers(): void {
   )
 
   ipcMain.handle('project:open-example', async (_event, method?: Method) => {
-    const suffix = method === 'thematic' ? tr(' (thematic analysis)', ' (ATI-ATR)') : method === 'ipa' ? ' (IPA)' : method === 'aqa' ? ' (AQA)' : ''
+    const suffix =
+      method === 'thematic'
+        ? tr(' (thematic analysis)', ' (ATI-ATR)')
+        : method === 'ipa'
+          ? ' (IPA)'
+          : method === 'aqa'
+            ? ' (AQA)'
+            : method === 'kaufmann'
+              ? ' (Kaufmann)'
+              : ''
     const result = await dialog.showSaveDialog({
       title: tr('Save the example project as…', "Enregistrer le projet d'exemple sous…"),
       defaultPath: tr(`Cadenza — Example${suffix}.qdaproj`, `Cadenza — Exemple${suffix}.qdaproj`),

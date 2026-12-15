@@ -12,11 +12,13 @@ describe('applyMethod', () => {
       'Note Descriptive',
       'Note Linguistique',
       'Note Conceptuelle',
-      'Énoncé expérientiel'
+      'Énoncé expérientiel',
+      'Note réflexive'
     ])
     expect(ipa.numbering).toBe('line')
     expect(applyMethod(empty, 'thematic').noteCategories.map((c) => c.name)).toEqual(['Note réflexive'])
-    expect(applyMethod(empty, 'aqa').noteCategories).toEqual([])
+    expect(applyMethod(empty, 'aqa').noteCategories.map((c) => c.name)).toEqual(['Note réflexive'])
+    expect(applyMethod(empty, 'kaufmann').noteCategories.map((c) => c.name)).toEqual(['Fiche interprétative', 'Note réflexive'])
     expect(applyMethod(empty, 'aqa').numbering).toBe('paragraph')
   })
 

@@ -19,6 +19,19 @@ import { STATEMENT_CATEGORY_COLOR, STATEMENT_CATEGORY_NAME, statementCategory } 
 // cluster in the GET's, so the board, the codebook and the exports follow.
 
 const PET_MIME = 'application/x-cadenza-pet'
+// Finer moves, from an unfolded PET: one of its sub-themes, or one statement.
+const SUBTHEME_MIME = 'application/x-cadenza-ipa-subtheme'
+const STATEMENT_MIME = 'application/x-cadenza-ipa-statement'
+interface StatementDrag {
+  noteId: string
+  fromClusterId: string
+  documentId: string
+}
+interface GetDrop {
+  pet?: string
+  subTheme?: string
+  statement?: StatementDrag
+}
 const GET_PALETTE = ['#2563eb', '#16a34a', '#ea580c', '#9333ea', '#0891b2', '#db2777', '#ca8a04', '#4f46e5']
 
 function IpaWorkshopView(): JSX.Element | null {
@@ -27,6 +40,8 @@ function IpaWorkshopView(): JSX.Element | null {
   const createFolder = useProjectStore((s) => s.createFolder)
   const setCategoryGroupTheme = useProjectStore((s) => s.setCategoryGroupTheme)
   const reparentCategory = useProjectStore((s) => s.reparentCategoryAndReflowBoard)
+  const addNoteToCategory = useProjectStore((s) => s.addNoteToCategoryAndReflowBoard)
+  const removeNoteFromCategory = useProjectStore((s) => s.removeNoteFromCategoryAndReflowBoard)
   const withBatch = useProjectStore((s) => s.withBatch)
   const addNoteCategory = useProjectStore((s) => s.addNoteCategory)
   const [newGetName, setNewGetName] = useState('')
@@ -50,6 +65,36 @@ function IpaWorkshopView(): JSX.Element | null {
       reparentCategory(petId, getId)
     })
   }
+  /** A sub-theme dropped on a GET leaves its PET: it becomes a PET of its
+   * own, gathered there (the rest of the PET stays where it was). */
+  function moveSubTheme(subThemeId: string, getId: string): void {
+    withBatch(() => {
+      setCategoryGroupTheme(getId, true)
+      reparentCategory(subThemeId, getId)
+    })
+  }
+  /** A statement dropped on a GET joins this participant's PET there, or
+   * a new PET named after it if the GET has none of theirs yet. */
+  function moveStatement(drag: StatementDrag, getId: string): void {
+    const note = data!.notes.find((n) => n.id === drag.noteId)
+    if (!note) return
+    withBatch(() => {
+      setCategoryGroupTheme(getId, true)
+      const theirs = getById.get(getId)?.pets.find((p) => p.documentId === drag.documentId)
+      const name = (note.question?.trim() || note.answer.trim()).replace(/\s+/g, ' ')
+      const targetId =
+        theirs?.cluster.id ??
+        createCategory(name.length > 60 ? `${name.slice(0, 59)}…` : name, 'theme', '#8b5cf6', getId)
+      if (!targetId || targetId === drag.fromClusterId) return
+      removeNoteFromCategory(drag.fromClusterId, drag.noteId)
+      addNoteToCategory(targetId, drag.noteId)
+    })
+  }
+  function dropOnGet(drop: GetDrop, getId: string): void {
+    if (drop.pet) gather(drop.pet, getId)
+    else if (drop.subTheme) moveSubTheme(drop.subTheme, getId)
+    else if (drop.statement) moveStatement(drop.statement, getId)
+  }
   function release(pet: WorkshopPet): void {
     reparentCategory(pet.cluster.id, folderOfCase.get(pet.documentId) ?? null)
   }
@@ -68,8 +113,8 @@ function IpaWorkshopView(): JSX.Element | null {
       <div className="flex flex-wrap items-start gap-x-6 gap-y-1 border-b border-slate-200 px-4 py-2 text-xs text-slate-500">
         <p className="max-w-3xl">
           {t(
-            "Step 7 of IPA (Smith, Flowers & Larkin, 2022): look across each participant's personal experiential themes (PETs) and gather the ones that echo each other into group experiential themes (GETs) — drag a PET onto a GET. A PET is a cluster whose passages all come from one interview; unfold it to look at its statements again.",
-            "Étape 7 de l'IPA (Smith, Flowers & Larkin, 2022) : parcourez les thèmes expérientiels personnels (TEP) de chaque participant et rassemblez ceux qui se font écho en thèmes expérientiels de groupe (TEG) — glissez un TEP sur un TEG. Un TEP est un cluster dont tous les passages viennent d'un même entretien ; dépliez-le pour revoir ses énoncés."
+            "Step 7 of IPA (Smith, Flowers & Larkin, 2022): look across each participant's personal experiential themes (PETs) and gather the ones that echo each other into group experiential themes (GETs) — drag a PET onto a GET. A PET is a cluster whose passages all come from one interview; unfold it to look at its statements again — and, to refine, drag one of its sub-themes or a single statement onto a GET.",
+            "Étape 7 de l'IPA (Smith, Flowers & Larkin, 2022) : parcourez les thèmes expérientiels personnels (TEP) de chaque participant et rassemblez ceux qui se font écho en thèmes expérientiels de groupe (TEG) — glissez un TEP sur un TEG. Un TEP est un cluster dont tous les passages viennent d'un même entretien ; dépliez-le pour revoir ses énoncés — et, pour affiner, glissez sur un TEG l'un de ses sous-thèmes ou un énoncé seul."
           )}
         </p>
         <span className="ml-auto whitespace-nowrap">
@@ -169,7 +214,7 @@ function IpaWorkshopView(): JSX.Element | null {
                   get={get}
                   cases={workshop.cases.map((c) => ({ documentId: c.documentId, shortName: c.shortName }))}
                   nameOfCase={nameOfCase}
-                  onDropPet={(petId) => gather(petId, get.cluster.id)}
+                  onDrop={(drop) => dropOnGet(drop, get.cluster.id)}
                   onRelease={release}
                 />
               ))}
@@ -183,6 +228,27 @@ function IpaWorkshopView(): JSX.Element | null {
 
 function acceptsPet(e: DragEvent): boolean {
   return e.dataTransfer.types.includes(PET_MIME)
+}
+
+function acceptsGetDrop(e: DragEvent): boolean {
+  const types = e.dataTransfer.types
+  return types.includes(PET_MIME) || types.includes(SUBTHEME_MIME) || types.includes(STATEMENT_MIME)
+}
+
+function readGetDrop(e: DragEvent): GetDrop {
+  const pet = e.dataTransfer.getData(PET_MIME)
+  if (pet) return { pet }
+  const subTheme = e.dataTransfer.getData(SUBTHEME_MIME)
+  if (subTheme) return { subTheme }
+  const statement = e.dataTransfer.getData(STATEMENT_MIME)
+  if (statement) {
+    try {
+      return { statement: JSON.parse(statement) as StatementDrag }
+    } catch {
+      return {}
+    }
+  }
+  return {}
 }
 
 function CaseColumn({
@@ -320,13 +386,29 @@ function PetDetail({ cluster }: { cluster: CategoryRecord }): JSX.Element | null
         if (passages.length === 0 && section.name === null) return null
         return (
           <div key={section.cluster.id}>
-            {section.name && <p className="font-semibold text-slate-600">{section.name}</p>}
+            {section.name && (
+              <p
+                className="cursor-grab font-semibold text-slate-600"
+                draggable
+                onDragStart={(e) => {
+                  e.stopPropagation()
+                  e.dataTransfer.setData(SUBTHEME_MIME, section.cluster.id)
+                  e.dataTransfer.effectAllowed = 'move'
+                }}
+                title={t(
+                  'Drag onto a group theme: this sub-theme leaves the PET and becomes a PET of its own there',
+                  'Glissez sur un thème de groupe : ce sous-thème quitte le TEP et y devient un TEP à part entière'
+                )}
+              >
+                {section.name}
+              </p>
+            )}
             <ul className="space-y-1">
               {passages.map((p) => {
-                const statements = [
-                  ...p.codeIds.map((id) => codeName.get(id) ?? ''),
-                  ...p.noteIds.map((id) => noteText.get(id) ?? '')
-                ].filter(Boolean)
+                const codes = p.codeIds.map((id) => codeName.get(id) ?? '').filter(Boolean)
+                // Only statements filed right here can be dragged out of here.
+                const own = new Set(section.cluster.noteIds)
+                const notes = p.noteIds.filter((id) => noteText.get(id))
                 return (
                   <li key={p.segment.id}>
                     <button
@@ -341,7 +423,30 @@ function PetDetail({ cluster }: { cluster: CategoryRecord }): JSX.Element | null
                         })
                       }
                     >
-                      {statements.length > 0 && <span className="block text-slate-700">{statements.join(' · ')}</span>}
+                      {codes.length > 0 && <span className="block text-slate-700">{codes.join(' · ')}</span>}
+                      {notes.map((id) => (
+                        <span
+                          key={id}
+                          className={`block text-slate-700 ${own.has(id) ? 'cursor-grab hover:bg-amber-50' : ''}`}
+                          draggable={own.has(id)}
+                          onDragStart={(e) => {
+                            e.stopPropagation()
+                            const drag: StatementDrag = { noteId: id, fromClusterId: section.cluster.id, documentId: p.documentId }
+                            e.dataTransfer.setData(STATEMENT_MIME, JSON.stringify(drag))
+                            e.dataTransfer.effectAllowed = 'move'
+                          }}
+                          title={
+                            own.has(id)
+                              ? t(
+                                  "Drag onto a group theme: this statement joins the participant's PET there (or a new one)",
+                                  'Glissez sur un thème de groupe : cet énoncé rejoint le TEP du participant qui s’y trouve (ou un nouveau)'
+                                )
+                              : undefined
+                          }
+                        >
+                          {noteText.get(id)}
+                        </span>
+                      ))}
                       <span className="line-clamp-2 italic text-slate-400">&ldquo;{p.segment.text}&rdquo;</span>
                     </button>
                   </li>
@@ -359,13 +464,13 @@ function GetCard({
   get,
   cases,
   nameOfCase,
-  onDropPet,
+  onDrop,
   onRelease
 }: {
   get: WorkshopGet
   cases: Array<{ documentId: string; shortName: string }>
   nameOfCase: Map<string, string>
-  onDropPet: (petId: string) => void
+  onDrop: (drop: GetDrop) => void
   onRelease: (pet: WorkshopPet) => void
 }): JSX.Element {
   const renameCategory = useProjectStore((s) => s.renameCategory)
@@ -380,15 +485,14 @@ function GetCard({
       className={`rounded border bg-white p-2 text-xs shadow-sm ${isOver ? 'border-blue-400 ring-2 ring-blue-200' : 'border-slate-200'}`}
       style={{ borderTopColor: get.cluster.color, borderTopWidth: 3 }}
       onDragOver={(e) => {
-        if (!acceptsPet(e)) return
+        if (!acceptsGetDrop(e)) return
         e.preventDefault()
         setIsOver(true)
       }}
       onDragLeave={() => setIsOver(false)}
       onDrop={(e) => {
         setIsOver(false)
-        const id = e.dataTransfer.getData(PET_MIME)
-        if (id) onDropPet(id)
+        onDrop(readGetDrop(e))
       }}
     >
       <div className="flex items-start gap-2">

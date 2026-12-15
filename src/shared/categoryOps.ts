@@ -51,6 +51,82 @@ export function renameCategory(data: ProjectData, categoryId: string, name: stri
   }
 }
 
+const joinText = (a: string | undefined, b: string | undefined): string =>
+  [a?.trim(), b?.trim()].filter(Boolean).join('\n\n')
+
+/** AQA: one question merged into another — two questions that turned out to
+ * be one. The kept question takes the other's answers, sub-questions,
+ * definition and synthetic answer, and records its wordings (as 'merged')
+ * in its history; then the other is deleted. */
+export function mergeQuestions(data: ProjectData, fromId: string, intoId: string): ProjectData {
+  const from = data.categories.find((c) => c.id === fromId)
+  const into = data.categories.find((c) => c.id === intoId)
+  if (!from || !into || fromId === intoId) return data
+  // Not into one of its own sub-questions: that one would end up its own parent.
+  for (let p = into.parentCategoryId; p; p = data.categories.find((c) => c.id === p)?.parentCategoryId ?? null) {
+    if (p === fromId) return data
+  }
+  const union = (a: string[], b: string[]): string[] => [...new Set([...a, ...b])]
+  const now = new Date().toISOString()
+  const merged = {
+    ...into,
+    codeIds: union(into.codeIds, from.codeIds),
+    noteIds: union(into.noteIds, from.noteIds),
+    segmentIds: union(into.segmentIds, from.segmentIds),
+    definition: joinText(into.definition, from.definition),
+    synthesis: joinText(into.synthesis, from.synthesis) || undefined,
+    formerNames: [
+      ...(into.formerNames ?? []),
+      // Where the absorbed question was split from no longer says anything
+      // about the kept one (and is often the kept one itself).
+      ...(from.formerNames ?? []).filter((f) => f.kind !== 'split').map((f) => ({ ...f, kind: 'merged' as const })),
+      { name: from.name, until: now, kind: 'merged' as const }
+    ]
+  }
+  const moved: ProjectData = {
+    ...data,
+    categories: data.categories.map((c) =>
+      c.id === intoId ? merged : c.parentCategoryId === fromId ? { ...c, parentCategoryId: intoId } : c
+    ),
+    notes: data.notes.map((n) =>
+      n.attachedTo.kind === 'category' && n.attachedTo.categoryId === fromId
+        ? { ...n, attachedTo: { kind: 'category' as const, categoryId: intoId } }
+        : n
+    )
+  }
+  return deleteCategory(moved, fromId)
+}
+
+/** AQA: a question split in two — some of its answers turned out to answer
+ * another question. The new one sits beside it, takes those answers, and
+ * records where it came from (as 'split'). */
+export function splitQuestion(
+  data: ProjectData,
+  fromId: string,
+  name: string,
+  noteIds: string[],
+  color: string
+): { data: ProjectData; categoryId: string | null } {
+  const from = data.categories.find((c) => c.id === fromId)
+  if (!from || !name.trim()) return { data, categoryId: null }
+  const created = createCategory(data, { name: name.trim(), kind: from.kind, color, parentCategoryId: from.parentCategoryId })
+  const moving = new Set(noteIds.filter((id) => from.noteIds.includes(id)))
+  const now = new Date().toISOString()
+  return {
+    categoryId: created.categoryId,
+    data: {
+      ...created.data,
+      categories: created.data.categories.map((c) =>
+        c.id === fromId
+          ? { ...c, noteIds: c.noteIds.filter((id) => !moving.has(id)) }
+          : c.id === created.categoryId
+            ? { ...c, noteIds: [...moving], formerNames: [{ name: from.name, until: now, kind: 'split' as const }] }
+            : c
+      )
+    }
+  }
+}
+
 export function setCategorySynthesis(data: ProjectData, categoryId: string, synthesis: string): ProjectData {
   return {
     ...data,

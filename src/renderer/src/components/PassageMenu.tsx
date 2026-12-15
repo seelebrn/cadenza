@@ -287,9 +287,11 @@ function PassageMenu({
               <button className="text-blue-700 hover:underline" onClick={() => create('code')}>
                 {language === 'fr' ? <>Créer le code «&nbsp;{query.trim()}&nbsp;»</> : <>Create code &ldquo;{query.trim()}&rdquo;</>}
               </button>
-              <button className="text-blue-700 hover:underline" onClick={() => create('item')}>
-                {language === 'fr' ? <>Créer l&apos;item «&nbsp;{query.trim()}&nbsp;»</> : <>Create item &ldquo;{query.trim()}&rdquo;</>}
-              </button>
+              {features.items && (
+                <button className="text-blue-700 hover:underline" onClick={() => create('item')}>
+                  {language === 'fr' ? <>Créer l&apos;item «&nbsp;{query.trim()}&nbsp;»</> : <>Create item &ldquo;{query.trim()}&rdquo;</>}
+                </button>
+              )}
             </div>
           )}
         </div>

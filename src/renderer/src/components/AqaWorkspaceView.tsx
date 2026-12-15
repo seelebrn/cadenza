@@ -7,6 +7,7 @@ import type { NoteRecord } from '@shared/types'
 import { buildAqaCanevas, foldQuestion, matchingQuestion, noteDocumentId, type CanevasQuestion } from '../lib/aqaCanevas'
 import { shortCaseNames } from '../lib/reportBuilders'
 import RenameDialog from './RenameDialog'
+import { MergeQuestionDialog, SplitQuestionDialog } from './AqaQuestionDialogs'
 import { dateLocale, plural, useLanguage, useT } from '../lib/i18n'
 
 // Analysis → AQA: questions — Paillé & Mucchielli's analysis through analytic
@@ -30,6 +31,8 @@ function AqaWorkspaceView(): JSX.Element | null {
   const addNoteToCategory = useProjectStore((s) => s.addNoteToCategoryAndReflowBoard)
   const removeNoteFromCategory = useProjectStore((s) => s.removeNoteFromCategoryAndReflowBoard)
   const withBatch = useProjectStore((s) => s.withBatch)
+  const mergeQuestions = useProjectStore((s) => s.mergeQuestions)
+  const splitQuestion = useProjectStore((s) => s.splitQuestion)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [newQuestion, setNewQuestion] = useState('')
   const t = useT()
@@ -183,6 +186,12 @@ function AqaWorkspaceView(): JSX.Element | null {
             caseCount={canevas.caseCount}
             shortName={shortName}
             onRemove={(noteId) => removeNoteFromCategory(selected.cluster.id, noteId)}
+            questions={canevas.questions}
+            onMerge={(intoId) => {
+              mergeQuestions(selected.cluster.id, intoId)
+              setSelectedId(intoId)
+            }}
+            onSplit={(name, noteIds) => splitQuestion(selected.cluster.id, name, noteIds, nextColor())}
           />
         ) : (
           <p className="text-center text-sm text-slate-400">{t('Choose or write a question on the left.', 'Choisissez ou écrivez une question à gauche.')}</p>
@@ -347,16 +356,23 @@ function QuestionAnswers({
   question,
   caseCount,
   shortName,
-  onRemove
+  onRemove,
+  questions,
+  onMerge,
+  onSplit
 }: {
   question: CanevasQuestion
   caseCount: number
   shortName: Map<string, string>
   onRemove: (noteId: string) => void
+  questions: CanevasQuestion[]
+  onMerge: (intoId: string) => void
+  onSplit: (name: string, noteIds: string[]) => void
 }): JSX.Element | null {
   const data = useProjectStore((s) => s.data)
   const renameCategory = useProjectStore((s) => s.renameCategory)
   const [isRenaming, setIsRenaming] = useState(false)
+  const [dialog, setDialog] = useState<'merge' | 'split' | null>(null)
   const t = useT()
   const language = useLanguage()
   if (!data) return null
@@ -392,7 +408,35 @@ function QuestionAnswers({
         >
           {t('Reformulate', 'Reformuler')}
         </button>
+        <button
+          className="flex-shrink-0 rounded border border-slate-300 bg-white px-2 py-0.5 text-xs hover:bg-slate-100"
+          title={t('Some answers answer another question: move them into a new one', "Certaines réponses répondent à une autre question : les déplacer dans une nouvelle")}
+          onClick={() => setDialog('split')}
+        >
+          {t('Split…', 'Scinder…')}
+        </button>
+        <button
+          className="flex-shrink-0 rounded border border-slate-300 bg-white px-2 py-0.5 text-xs hover:bg-slate-100"
+          title={t('This question and another turn out to be one: gather them', "Cette question et une autre n'en font qu'une : les réunir")}
+          onClick={() => setDialog('merge')}
+        >
+          {t('Merge…', 'Fusionner…')}
+        </button>
       </div>
+      {dialog === 'merge' && (
+        <MergeQuestionDialog question={question} questions={questions} onMerge={onMerge} onClose={() => setDialog(null)} />
+      )}
+      {dialog === 'split' && (
+        <SplitQuestionDialog
+          question={question}
+          caseNameOf={(note) => {
+            const id = noteDocumentId(data, note)
+            return id ? shortName.get(id) ?? '' : ''
+          }}
+          onSplit={onSplit}
+          onClose={() => setDialog(null)}
+        />
+      )}
       {isRenaming && (
         <RenameDialog
           title={t('Reformulate the question', 'Reformuler la question')}
@@ -486,8 +530,16 @@ function SynthesisPanel({ question }: { question: CanevasQuestion }): JSX.Elemen
         <ol className="mt-1 space-y-1.5 text-xs">
           {former.map((f, i) => (
             <li key={i} className="text-slate-500">
-              <span className="line-through decoration-slate-300">{f.name}</span>
-              <span className="block text-[10px] text-slate-400">{t('until', "jusqu'au")} {new Date(f.until).toLocaleDateString(dateLocale(language))}</span>
+              {f.kind === 'split' && <span className="block text-[10px] text-slate-400">{t('Split from', 'Issue de')}</span>}
+              <span className={f.kind === 'split' ? 'italic' : 'line-through decoration-slate-300'}>{f.name}</span>
+              <span className="block text-[10px] text-slate-400">
+                {f.kind === 'merged'
+                  ? t('merged in on', 'fusionnée ici le')
+                  : f.kind === 'split'
+                    ? t('split on', 'scindée le')
+                    : t('until', "jusqu'au")}{' '}
+                {new Date(f.until).toLocaleDateString(dateLocale(language))}
+              </span>
             </li>
           ))}
           <li className="font-medium text-slate-800">{question.cluster.name}</li>

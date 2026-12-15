@@ -569,6 +569,8 @@ const DRAFT_STRINGS = {
     noGets: 'No group themes yet: gather the personal themes in Analysis › IPA: PETs → GETs first.',
     loosePets: 'Personal themes not gathered into a group theme',
     formerNames: 'Earlier wordings of this question: ',
+    mergedNote: 'merged in',
+    splitNote: 'split from it',
     dateLocale: 'en-GB',
     noPassagesInCase: '(no coded passages in this case yet)',
     notApplied: '(not yet applied to any passage)',
@@ -627,6 +629,8 @@ const DRAFT_STRINGS = {
     noGets: "Pas encore de thèmes de groupe : rassemblez d'abord les thèmes personnels dans Analysis › IPA: PETs → GETs.",
     loosePets: 'Thèmes personnels rassemblés dans aucun thème de groupe',
     formerNames: 'Formulations antérieures de cette question : ',
+    mergedNote: 'fusionnée',
+    splitNote: 'dont elle est issue',
     dateLocale: 'fr-FR',
     noPassagesInCase: "(aucun passage codé dans ce cas pour l'instant)",
     notApplied: "(appliqué à aucun passage pour l'instant)",
@@ -992,7 +996,8 @@ function sectionBlocks(ctx: DraftContext, section: DraftSection, axis: 'theme' |
   // stands where the prompt to announce the section would.
   if (node.formerNames && node.formerNames.length > 0) {
     const list = node.formerNames.map(
-      (f) => `${d.openQuote}${f.name}${d.closeQuote} (${new Date(f.until).toLocaleDateString(d.dateLocale)})`
+      (f) =>
+        `${d.openQuote}${f.name}${d.closeQuote} (${f.kind === 'merged' ? `${d.mergedNote}, ` : f.kind === 'split' ? `${d.splitNote}, ` : ''}${new Date(f.until).toLocaleDateString(d.dateLocale)})`
     )
     blocks.push({ kind: 'paragraph', text: d.formerNames + list.join(d.listSeparator), style: 'meta' })
   }

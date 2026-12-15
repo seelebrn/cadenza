@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useFeatures } from '../lib/methods'
+import { useFeatures, useMethod } from '../lib/methods'
+import { statementCategory } from '@shared/ipaStatements'
 import type { DragEvent } from 'react'
 import { useProjectStore } from '../store/projectStore'
 import { useWorkspaceUiStore } from '../store/workspaceUiStore'
@@ -59,7 +60,11 @@ function NotesPanel(): JSX.Element {
   const [tags, setTags] = useState('')
   const [noteCategoryId, setNoteCategoryId] = useState<string | null>(null)
   const [manualTarget, setManualTarget] = useState<'document' | 'project'>('document')
-  const [filterMode, setFilterMode] = useState<'document' | 'all'>('document')
+  const [filterChoice, setFilterMode] = useState<'document' | 'all'>('document')
+  // "This doc" with no interview open would show nothing at all — right
+  // after opening a project, every note seemed to be missing. Until one is
+  // open, every note shows.
+  const filterMode: 'document' | 'all' = selectedDocumentId ? filterChoice : 'all'
   const [categoryFilter, setCategoryFilter] = useState<string | 'all'>('all')
   const [searchQuery, setSearchQuery] = useState('')
   const normalizedQuery = normalizeForFilter(searchQuery.trim())
@@ -169,14 +174,31 @@ function NotesPanel(): JSX.Element {
   // creation order — a cluster is just another row here, not a separate
   // section, and a note filed under one renders as that cluster's child
   // instead of also appearing at the root.
+  // In IPA, the exploratory notes left unfiled run to dozens per interview:
+  // at the root they pushed the folders, PETs and GETs out of sight. They
+  // are gathered in one folded group below the tree instead (a search still
+  // shows them in place).
+  const method = useMethod()
+  const [exploratoryOpen, setExploratoryOpen] = useState(false)
+  const statementTypeId = useMemo(() => (data ? statementCategory(data)?.id : undefined), [data])
+  const groupExploratory = method === 'ipa' && !normalizedQuery
+  const looseExploratory = useMemo(
+    () =>
+      groupExploratory
+        ? matchingNotes.filter((n) => !claimedNoteIds.has(n.id) && (!statementTypeId || n.noteCategoryId !== statementTypeId))
+        : [],
+    [groupExploratory, matchingNotes, claimedNoteIds, statementTypeId]
+  )
+
   const mergedRoots = useMemo<MergedRootNode[]>(() => {
-    const rootNotes = matchingNotes.filter((n) => !claimedNoteIds.has(n.id))
+    const grouped = new Set(looseExploratory.map((n) => n.id))
+    const rootNotes = matchingNotes.filter((n) => !claimedNoteIds.has(n.id) && !grouped.has(n.id))
     const entries: MergedRootNode[] = [
       ...rootNotes.map((n) => ({ kind: 'note' as const, id: n.id, createdAt: n.createdAt, note: n })),
       ...filteredClusterTree.map((n) => ({ kind: 'cluster' as const, id: n.id, createdAt: n.createdAt, node: n }))
     ]
     return entries.sort((a, b) => a.createdAt.localeCompare(b.createdAt))
-  }, [matchingNotes, claimedNoteIds, filteredClusterTree])
+  }, [matchingNotes, claimedNoteIds, filteredClusterTree, looseExploratory])
 
   function handleCreateCluster(): void {
     const name = newClusterName.trim()
@@ -430,7 +452,8 @@ function NotesPanel(): JSX.Element {
         />
         <span className="flex overflow-hidden rounded border border-slate-300">
           <button
-            className={`px-1.5 py-0.5 ${filterMode === 'document' ? 'bg-slate-700 text-white' : 'hover:bg-slate-100'}`}
+            className={`px-1.5 py-0.5 ${filterMode === 'document' ? 'bg-slate-700 text-white' : 'hover:bg-slate-100'} disabled:opacity-40`}
+            disabled={!selectedDocumentId}
             title={t('Notes on the open document and its passages', 'Notes sur le document ouvert et ses passages')}
             onClick={() => setFilterMode('document')}
           >
@@ -470,14 +493,14 @@ function NotesPanel(): JSX.Element {
         onDragLeave={() => setIsRootDragOver(false)}
         onDrop={handleRootDrop}
       >
-        {mergedRoots.length === 0 && (
+        {mergedRoots.length === 0 && looseExploratory.length === 0 && (
           <p className="p-3 text-center text-sm text-slate-400">
             {normalizedQuery
               ? t('Nothing matches that filter.', 'Rien ne correspond à ce filtre.')
               : t('No notes or clusters yet.', 'Aucune note ni aucun cluster pour l’instant.')}
           </p>
         )}
-        {mergedRoots.length > 0 && !normalizedQuery && (
+        {(mergedRoots.length > 0 || looseExploratory.length > 0) && !normalizedQuery && (
           <p className="mb-1 px-1 text-[10px] text-slate-400">
             {t(
               'Drag a note onto a cluster to file it there, or drop here to move it back out.',
@@ -498,6 +521,23 @@ function NotesPanel(): JSX.Element {
               query={normalizedQuery}
             />
           )
+        )}
+        {looseExploratory.length > 0 && (
+          <div className="mt-2 border-t border-slate-200 pt-1">
+            <button
+              className="flex w-full items-center gap-1 rounded px-1 py-1 text-left text-xs font-medium text-slate-600 hover:bg-slate-100"
+              aria-expanded={exploratoryOpen}
+              title={t(
+                'Exploratory notes not yet drawn into a statement or filed under a cluster',
+                'Notes exploratoires pas encore reprises dans un énoncé ni classées sous un cluster'
+              )}
+              onClick={() => setExploratoryOpen((o) => !o)}
+            >
+              <span className="w-3 text-slate-400">{exploratoryOpen ? '▾' : '▸'}</span>
+              {t('Exploratory notes', 'Notes exploratoires')} ({looseExploratory.length})
+            </button>
+            {exploratoryOpen && looseExploratory.map((n) => <NoteCard key={n.id} note={n} />)}
+          </div>
         )}
       </div>
     </div>
@@ -698,7 +738,7 @@ interface NoteCardProps {
   depth?: number
 }
 
-function NoteCard({ note, sourceClusterId, depth = 0 }: NoteCardProps): JSX.Element {
+export function NoteCard({ note, sourceClusterId, depth = 0 }: NoteCardProps): JSX.Element {
   const t = useT()
   const language = useLanguage()
   // Promote to a code or a question only where the method has them.

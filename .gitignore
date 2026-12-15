@@ -8,3 +8,6 @@ dist-electron/
 *.qdaproj
 !resources/sample-projects/*.qdaproj
 .DS_Store
+
+# Reference books kept locally, not distributed
+Interpretative-Phenomenological-Analysis*.pdf

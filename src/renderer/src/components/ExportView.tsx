@@ -3,6 +3,7 @@ import { useProjectStore } from '../store/projectStore'
 import type { ReportExportFormat } from '@shared/api'
 import { buildProjectReport, buildResultsDraftReport, hasComparisonData } from '../lib/reportBuilders'
 import type { ReportLanguage, ResultsDraftAxis } from '../lib/reportBuilders'
+import { buildIpaTablesReport } from '../lib/ipaTables'
 import FeedbackLink from './FeedbackLink'
 import { EMPTY_PASSAGE_QUERY, queryPassages } from '@shared/retrieval'
 import { buildPassageSheet, buildQuerySheet } from '@shared/spreadsheet'
@@ -37,7 +38,7 @@ const DRAFT_AXES: { value: ResultsDraftAxis; label: string; hint: string }[] = [
   }
 ]
 
-type ExportMode = 'standard' | 'draft'
+type ExportMode = 'standard' | 'draft' | 'ipa'
 
 /** Phase 8's report exporter, plus the results-draft mode added afterward.
  * Two genuinely different mental models share this dialog: the standard
@@ -70,6 +71,10 @@ function ExportView(): JSX.Element | null {
   // Case attributes signing each quote, after the interviewee's name.
   const [draftSignature, setDraftSignature] = useState<string[]>([])
 
+  const [ipaPersonal, setIpaPersonal] = useState(true)
+  const [ipaGroup, setIpaGroup] = useState(true)
+  const [ipaQuotesPerStatement, setIpaQuotesPerStatement] = useState(1)
+
   // The exported document's own wording; the data stays as written.
   const [language, setLanguage] = useState<ReportLanguage>(() =>
     /^fr\b/i.test(navigator.language || '') ? 'fr' : 'en'
@@ -89,7 +94,8 @@ function ExportView(): JSX.Element | null {
   const comparisonAvailable = hasComparisonData(data)
   const attributeNames = getAttributeNames(data)
   const nothingSelected =
-    mode === 'standard' && !includeCodes && !includeNotes && !includeComparison && !includeCooccurrence
+    (mode === 'standard' && !includeCodes && !includeNotes && !includeComparison && !includeCooccurrence) ||
+    (mode === 'ipa' && !ipaPersonal && !ipaGroup)
 
   async function handleExport(): Promise<void> {
     if (!data) return
@@ -108,7 +114,14 @@ function ExportView(): JSX.Element | null {
               includeFrequency,
               includeCooccurrence: includeCooccurrence && comparisonAvailable
             })
-          : buildResultsDraftReport(data, {
+          : mode === 'ipa'
+            ? buildIpaTablesReport(data, {
+                language,
+                personal: ipaPersonal,
+                group: ipaGroup,
+                quotesPerStatement: Math.max(0, ipaQuotesPerStatement)
+              })
+            : buildResultsDraftReport(data, {
               axis: draftAxis,
               language,
               includeNotes: draftIncludeNotes,
@@ -134,7 +147,9 @@ function ExportView(): JSX.Element | null {
       <p className="mb-4 text-sm text-slate-500">
         {mode === 'standard'
           ? 'Pick what to include — everything checked below lands in one document.'
-          : 'The skeleton of a results section, organized around one axis: a table of participants, an overview of the clusters, then a few signed quotes per item with your notes under them, and highlighted spots for what only you can write.'}
+          : mode === 'ipa'
+            ? 'The tables of an interpretative phenomenological analysis (Smith, Flowers & Larkin, 2022), read off your clusters (the themes) and the codes or notes filed in them (the experiential statements).'
+            : 'The skeleton of a results section, organized around one axis: a table of participants, an overview of the clusters, then a few signed quotes per item with your notes under them, and highlighted spots for what only you can write.'}
       </p>
 
       <div className="mb-4 flex gap-1 rounded border border-slate-200 bg-slate-50 p-1 text-sm">
@@ -150,9 +165,49 @@ function ExportView(): JSX.Element | null {
         >
           Results draft
         </button>
+        <button
+          className={`flex-1 rounded px-3 py-1.5 font-medium ${mode === 'ipa' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-500'}`}
+          onClick={() => setMode('ipa')}
+        >
+          IPA tables
+        </button>
       </div>
 
-      {mode === 'draft' ? (
+      {mode === 'ipa' ? (
+        <div className="space-y-3 rounded border border-slate-200 p-4">
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" className="mt-0.5" checked={ipaPersonal} onChange={(e) => setIpaPersonal(e.target.checked)} />
+            <span>
+              Personal experiential themes, one table per participant
+              <span className="block text-xs text-slate-400">
+                Each cluster holding passages of the interview, its statements, a quote and where each passage is (§);
+                then the statements not in a theme yet.
+              </span>
+            </span>
+          </label>
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" className="mt-0.5" checked={ipaGroup} onChange={(e) => setIpaGroup(e.target.checked)} />
+            <span>
+              Group experiential themes
+              <span className="block text-xs text-slate-400">
+                Each cluster against each participant, and how many participants it gathers; then each top-level
+                cluster with what each participant contributes to it.
+              </span>
+            </span>
+          </label>
+          <label className="flex items-center gap-2 border-t border-slate-100 pt-3 text-sm">
+            Quotes per statement:
+            <input
+              type="number"
+              min={0}
+              className="w-16 rounded border border-slate-300 px-1.5 py-0.5"
+              value={ipaQuotesPerStatement}
+              onChange={(e) => setIpaQuotesPerStatement(Number(e.target.value))}
+            />
+            <span className="text-xs text-slate-400">(0 = all; every location is listed anyway)</span>
+          </label>
+        </div>
+      ) : mode === 'draft' ? (
         <div className="space-y-3 rounded border border-slate-200 p-4">
           <fieldset className="space-y-1.5">
             <legend className="mb-1 text-xs font-medium uppercase tracking-wide text-slate-400">Organize by</legend>

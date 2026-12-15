@@ -133,6 +133,17 @@ export interface CategoryRecord {
    * same hierarchy concept as CodeNode.parentId. On the board, nesting one
    * cluster inside another sets this. */
   parentCategoryId: string | null
+  /** Set by the IPA workshop on a cluster it uses as a group experiential
+   * theme, so that one gathering a single participant's theme so far isn't
+   * taken for that participant's own (see ipaWorkshop.ts). */
+  groupTheme?: boolean
+  /** A question's earlier wordings, oldest first, each with when it was
+   * replaced: how the AQA canevas evolved (Paillé & Mucchielli), kept for
+   * the method section. Recorded on renaming a question-cluster. */
+  formerNames?: Array<{ name: string; until: ISODateString }>
+  /** The synthetic answer written for a question (AQA workspace); it opens
+   * the question's section in the results draft. */
+  synthesis?: string
   createdAt: ISODateString
 }
 

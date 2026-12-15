@@ -6,6 +6,50 @@ short, user-facing version — see `DEVLOG.md` for the full narrated development
 
 ## [Unreleased]
 
+### Added
+- **An AQA workspace** (Analysis → *AQA: questions*), for Paillé & Mucchielli's analysis through
+  analytic questioning. On the left, the canevas: every question-cluster, nested, with how many
+  answers it has and how many interviews they cover (an unanswered question stands out); new
+  questions and sub-questions are written there. Below, the answers to file: notes asking a
+  question that sit under none yet, to drag onto their question or turn into a new one. In the
+  middle, the chosen question's answers, interview by interview, with their passage, and the
+  interviews not yet questioned. On the right, its synthetic answer, which now opens the question's
+  section in the results draft, and how the question was worded before: reformulating a question
+  keeps its earlier wordings, with their dates, shown there and in the results draft — the
+  canevas's evolution, for the method section.
+- **An IPA workshop, from personal to group experiential themes** (Analysis → *IPA: PETs → GETs*),
+  after step 7 of Smith, Flowers & Larkin (2022). Each participant's personal themes stand in a
+  column of their own, as one lays the tables of PETs side by side; unfold one to read its
+  statements and passages again. On the right, the group themes being built: name one, drag PETs
+  onto it. Each says which participants it gathers (2/3), flags one carried by fewer than half of
+  them (the authors' rule of thumb for larger samples, not a rule), and keeps a memo, as does the
+  workshop itself. Nothing to declare: a PET is a cluster whose passages all come from one
+  interview, a cluster named after a participant is just their folder, and gathering a PET nests it
+  in the group theme's cluster, so the board, the codebook and the exports follow. The IPA tables
+  export reads the group themes the same way and names the PETs not gathered yet.
+- **IPA tables export** (Export → *IPA tables*), after Smith, Flowers & Larkin (2022): a table of
+  personal experiential themes for each participant (each cluster holding their passages, its
+  experiential statements, a quote and where it is, §), then the table of group experiential themes:
+  each cluster against each participant with how many participants it gathers, and each group theme
+  with what every participant contributes. Statements can be codes or notes filed in the themes.
+- **Notes in full in the coding margin.** *Notes in full*, beside *Hide coding margin*, shows each
+  note's whole text with its type (descriptive, linguistic, conceptual…), in its type's color, so the
+  exploratory comments can be read beside the transcript as in IPA. The margin has its own, wider
+  width in this mode. Notes on a passage come in the order of their types.
+- **"This doc" in the Codes panel**, as in the Notes panel: only the codes used in the open document
+  (and those not used yet), with the clusters holding them — to work on one participant's statements
+  without the others'.
+
+### Changed
+- **Themes × cases reads the clusters.** The cross-case table (Analysis → Compare cases) has rows
+  per cluster, nested ones indented, optionally with the codes and notes filed in each, and a last
+  column saying in how many cases each appears. It used to read the code hierarchy only, so themes
+  built as clusters, as the getting-started guide advises for IPA, never showed in it. *Contrast side
+  by side* takes a cluster too, each passage labeled with the statements that put it there.
+- **Notes filed in a cluster count as its passages** in comparisons and IPA tables.
+- **Word tables**: column widths suited to their content, line breaks within cells, a little room
+  inside cells, and the header row repeated on each page.
+
 ## [0.10.1] - 2026-12-08
 
 ### Changed

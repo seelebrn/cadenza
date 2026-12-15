@@ -697,6 +697,31 @@ describe('buildResultsDraftReport', () => {
     expect(sectionHeadings(report)).toEqual(['1 “Why?”', '1.1 “How?”', '2 “When?”'])
   })
 
+  it('opens a question with its earlier wordings and its synthetic answer, instead of the prompt to announce it', () => {
+    const question = makeCategory('q1', {
+      kind: 'question',
+      name: 'How do they cope?',
+      formerNames: [{ name: 'What helps?', until: '2026-12-01T10:00:00.000Z' }],
+      synthesis: 'Mostly through colleagues.',
+      codeIds: ['a']
+    })
+    const report = buildResultsDraftReport(twoCaseData({ categories: [question] }), {
+      ...DRAFT_NONE,
+      axis: 'question',
+      language: 'fr'
+    })
+    expect(textsOf(report, 'meta')).toContain('Formulations antérieures de cette question : « What helps? » (01/12/2026)')
+    expect(textsOf(report, 'normal')).toContain('Réponse synthétique : Mostly through colleagues.')
+    const announce = '[À rédiger : présenter cette question en une ou deux phrases.]'
+    expect(textsOf(report, 'prompt')).not.toContain(announce)
+    const without = buildResultsDraftReport(twoCaseData({ categories: [{ ...question, synthesis: '' }] }), {
+      ...DRAFT_NONE,
+      axis: 'question',
+      language: 'fr'
+    })
+    expect(textsOf(without, 'prompt')).toContain(announce)
+  })
+
   it('a question among themes gets the question prompts', () => {
     const data = twoCaseData({ categories: [makeCategory('q1', { kind: 'question', name: 'Why?', codeIds: ['a'] })] })
     expect(textsOf(buildResultsDraftReport(data, DRAFT_NONE), 'prompt')).toEqual([

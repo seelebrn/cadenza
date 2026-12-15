@@ -50,6 +50,8 @@ import {
   reparentCategory as reparentCategoryOp,
   setCategoryColor as setCategoryColorOp,
   setCategoryDefinition as setCategoryDefinitionOp,
+  setCategoryGroupTheme as setCategoryGroupThemeOp,
+  setCategorySynthesis as setCategorySynthesisOp,
   updateClusterLink as updateClusterLinkOp
 } from '@shared/categoryOps'
 import {
@@ -210,6 +212,8 @@ interface ProjectState {
   /** The theme's own write-up — same idea as setCodeDefinition, on
    * CategoryRecord.definition instead of CodeNode.definition. */
   setCategoryDefinition: (categoryId: string, definition: string) => void
+  setCategoryGroupTheme: (categoryId: string, groupTheme: boolean) => void
+  setCategorySynthesis: (categoryId: string, synthesis: string) => void
   reparentCategory: (categoryId: string, parentCategoryId: string | null) => void
   /** Same as reparentCategory, but board-aware for a nesting change that
    * has no board-drag position behind it (the Workspace tree, Analysis):
@@ -777,6 +781,10 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
 
   setCategoryDefinition: (categoryId, definition) =>
     get().updateProject((data) => setCategoryDefinitionOp(data, categoryId, definition)),
+  setCategoryGroupTheme: (categoryId, groupTheme) =>
+    get().updateProject((data) => setCategoryGroupThemeOp(data, categoryId, groupTheme)),
+  setCategorySynthesis: (categoryId, synthesis) =>
+    get().updateProject((data) => setCategorySynthesisOp(data, categoryId, synthesis)),
 
   reparentCategory: (categoryId, parentCategoryId) =>
     get().updateProject((data) => reparentCategoryOp(data, categoryId, parentCategoryId)),

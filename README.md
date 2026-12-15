@@ -227,6 +227,8 @@ note is re-anchored automatically.
 and notes on each paragraph, with a thin bar showing exactly how far each one runs, so codes that
 overlap on a passage all show. Point at a name to light up its passage (or at a passage to light up
 its names), click to select it or open the note. The margin can be hidden, and widened by dragging.
+*Notes in full* shows each note's whole text and type there instead, to read exploratory comments
+beside the transcript.
 
 **Everything about a passage in one menu.** Double-click a coded passage (or a name in the margin),
 or select some text and click **Code…**, to open a small menu: the codes on the passage, each with
@@ -295,8 +297,16 @@ between clusters and one-click tree or radial layouts — useful for building a 
   not *Support*). Export what's listed to Excel. Notes can be browsed the same way, by category,
   tag, or whether they carry an analytic question.
 - **Clusters** — manage clusters and what's filed in them, outside the board.
-- **Compare cases** — a themes × cases table (IPA-style group experiential themes) and a
-  side-by-side contrast of one code across interviews (Kaufmann). Record **case attributes**
+- **AQA: questions** — the canevas of analytic questions (Paillé & Mucchielli) with how much of the
+  corpus each one's answers cover, the answers still to file, each question's answers interview by
+  interview, a synthetic answer to write (taken up by the results draft), and the question's earlier
+  wordings.
+- **IPA: PETs → GETs** — a workshop for step 7 of IPA: each participant's personal experiential themes
+  in a column, gathered by drag-and-drop into group experiential themes that show which participants
+  they gather, with a memo for each.
+- **Compare cases** — a clusters × cases table (IPA's group experiential themes: who contributes to
+  each theme, and how many participants it gathers) and a side-by-side contrast of one cluster or code
+  across interviews (Kaufmann). Record **case attributes**
   (role, site, age band…) under a document's title, and both views can group cases by one —
   what do the nurses say vs. the managers.
 - **Co-occurrence** — a codes × codes table of how often two codes land on the same passage;
@@ -310,6 +320,9 @@ between clusters and one-click tree or radial layouts — useful for building a 
 - **Export** reports (codebook, notes, cross-case comparison, co-occurrence) as `.docx`, `.html`
   or `.pdf`, in French or English, any board as a PDF figure, and coded passages as an Excel table
   (`.xlsx`: one row per passage with its document, case attributes, codes, clusters and notes).
+- **IPA tables** — the table of personal experiential themes for each participant (themes,
+  experiential statements, a quote, where it is) and the table of group experiential themes, after
+  Smith, Flowers & Larkin (2022), read off your clusters and the codes or notes filed in them.
 - **Results draft** — the skeleton of a qualitative results section to write into, by cluster, by
   case or by question, shaped like a published one (COREQ, SRQR): a table of participants with their
   case attributes, an overview of the clusters with their definitions, then numbered sections

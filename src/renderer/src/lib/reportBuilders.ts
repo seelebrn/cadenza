@@ -550,6 +550,9 @@ const DRAFT_STRINGS = {
     noQuestions: 'No question-clusters yet — an analytic question is a cluster whose kind is set to question.',
     noDocuments: 'No documents yet.',
     nothingFiled: '(nothing filed here yet)',
+    synthesis: 'Synthetic answer: ',
+    formerNames: 'Earlier wordings of this question: ',
+    dateLocale: 'en-GB',
     noPassagesInCase: '(no coded passages in this case yet)',
     notApplied: '(not yet applied to any passage)',
     sameAsAbove: '(its passages are quoted above)',
@@ -594,6 +597,9 @@ const DRAFT_STRINGS = {
       "Aucun cluster-question pour l'instant : une question analytique est un cluster dont le type est « question ».",
     noDocuments: "Aucun document pour l'instant.",
     nothingFiled: "(rien n'est classé ici pour l'instant)",
+    synthesis: 'Réponse synthétique : ',
+    formerNames: 'Formulations antérieures de cette question : ',
+    dateLocale: 'fr-FR',
     noPassagesInCase: "(aucun passage codé dans ce cas pour l'instant)",
     notApplied: "(appliqué à aucun passage pour l'instant)",
     sameAsAbove: '(ses passages sont cités plus haut)',
@@ -953,19 +959,33 @@ function sectionBlocks(ctx: DraftContext, section: DraftSection, axis: 'theme' |
     }
   ]
   if (node.definition.trim()) blocks.push({ kind: 'paragraph', text: node.definition, style: 'intro' })
+  // How the question was worded before (the AQA canevas evolves), and the
+  // synthetic answer written for it in the AQA workspace — which then
+  // stands where the prompt to announce the section would.
+  if (node.formerNames && node.formerNames.length > 0) {
+    const list = node.formerNames.map(
+      (f) => `${d.openQuote}${f.name}${d.closeQuote} (${new Date(f.until).toLocaleDateString(d.dateLocale)})`
+    )
+    blocks.push({ kind: 'paragraph', text: d.formerNames + list.join(d.listSeparator), style: 'meta' })
+  }
+  const synthesis = node.synthesis?.trim() ?? ''
+  if (synthesis) blocks.push({ kind: 'paragraph', lead: d.synthesis, text: synthesis })
   // A question reads as one wherever it sits, even among themes.
   const asQuestion = axis === 'question' || node.kind === 'question'
   const introPrompt = asQuestion ? d.introPrompt.question : section.hasSubsections ? d.introPrompt.parent : d.introPrompt.theme
+  const pushIntroPrompt = (): void => {
+    if (!synthesis) blocks.push({ kind: 'paragraph', text: introPrompt, style: 'prompt' })
+  }
 
   const items = topMemberCodes(ctx, node)
   const notes = clusterNotes(ctx, node)
   const rawSegments = node.segmentIds.map((id) => ctx.segmentById.get(id)).filter((s): s is Segment => Boolean(s))
   if (items.length === 0 && rawSegments.length === 0 && (!ctx.options.includeNotes || notes.length === 0)) {
-    if (section.hasSubsections) blocks.push({ kind: 'paragraph', text: introPrompt, style: 'prompt' })
+    if (section.hasSubsections) pushIntroPrompt()
     else blocks.push({ kind: 'paragraph', text: d.nothingFiled, style: 'meta' })
     return blocks
   }
-  blocks.push({ kind: 'paragraph', text: introPrompt, style: 'prompt' })
+  pushIntroPrompt()
 
   const placer = new NotePlacer(ctx, notes, true, node.kind === 'question' ? node.name : undefined)
   const handled = new Set<string>()

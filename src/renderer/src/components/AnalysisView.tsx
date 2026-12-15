@@ -4,12 +4,16 @@ import SearchView from './SearchView'
 import ClustersView from './ClustersView'
 import ComparisonView from './ComparisonView'
 import CooccurrenceView from './CooccurrenceView'
+import IpaWorkshopView from './IpaWorkshopView'
+import AqaWorkspaceView from './AqaWorkspaceView'
 
 const TABS: Array<{ id: AnalysisTab; label: string }> = [
   { id: 'retrieval', label: 'Retrieval' },
   { id: 'search', label: 'Search' },
   { id: 'categories', label: 'Clusters' },
   { id: 'compare', label: 'Compare cases' },
+  { id: 'ipa', label: 'IPA: PETs → GETs' },
+  { id: 'aqa', label: 'AQA: questions' },
   { id: 'cooccurrence', label: 'Co-occurrence' }
 ]
 
@@ -41,6 +45,10 @@ function AnalysisView(): JSX.Element {
           <SearchView />
         ) : analysisTab === 'categories' ? (
           <ClustersView />
+        ) : analysisTab === 'aqa' ? (
+          <AqaWorkspaceView />
+        ) : analysisTab === 'ipa' ? (
+          <IpaWorkshopView />
         ) : analysisTab === 'cooccurrence' ? (
           <CooccurrenceView />
         ) : (

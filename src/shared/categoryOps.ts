@@ -37,10 +37,24 @@ export function createCategory(
   return { data: { ...data, categories: [...data.categories, category] }, categoryId: category.id }
 }
 
+/** A question-cluster keeps the wording it leaves (formerNames): the AQA
+ * canevas is meant to change as the analysis goes, and how it changed is
+ * part of the analysis. */
 export function renameCategory(data: ProjectData, categoryId: string, name: string): ProjectData {
   return {
     ...data,
-    categories: data.categories.map((c) => (c.id === categoryId ? { ...c, name } : c))
+    categories: data.categories.map((c) => {
+      if (c.id !== categoryId || c.name === name) return c
+      if (c.kind !== 'question') return { ...c, name }
+      return { ...c, name, formerNames: [...(c.formerNames ?? []), { name: c.name, until: new Date().toISOString() }] }
+    })
+  }
+}
+
+export function setCategorySynthesis(data: ProjectData, categoryId: string, synthesis: string): ProjectData {
+  return {
+    ...data,
+    categories: data.categories.map((c) => (c.id === categoryId ? { ...c, synthesis } : c))
   }
 }
 
@@ -62,6 +76,18 @@ export function setCategoryKind(data: ProjectData, categoryId: string, kind: Cat
   return {
     ...data,
     categories: data.categories.map((c) => (c.id === categoryId ? { ...c, kind } : c))
+  }
+}
+
+export function setCategoryGroupTheme(data: ProjectData, categoryId: string, groupTheme: boolean): ProjectData {
+  return {
+    ...data,
+    categories: data.categories.map((c) => {
+      if (c.id !== categoryId) return c
+      if (groupTheme) return { ...c, groupTheme: true }
+      const { groupTheme: _dropped, ...rest } = c
+      return rest
+    })
   }
 }
 

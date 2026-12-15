@@ -121,6 +121,17 @@ describe('renameCategory / setCategoryColor / setCategoryKind / setCategoryDefin
     expect(redefined.categories.find((c) => c.id === 'A')?.definition).toBe('What this theme actually means.')
     expect(redefined.categories.find((c) => c.id === 'B')?.definition).toBe('')
   })
+
+  it('keeps a question\'s earlier wordings, not a theme\'s', () => {
+    const data = makeData([{ ...makeCategory('Q'), kind: 'question' as const, name: 'What scares them?' }, makeCategory('T')])
+    const once = renameCategory(data, 'Q', 'What do they fear at night?')
+    const twice = renameCategory(once, 'Q', 'What do they fear when alone?')
+    const q = twice.categories.find((c) => c.id === 'Q')!
+    expect(q.name).toBe('What do they fear when alone?')
+    expect(q.formerNames?.map((f) => f.name)).toEqual(['What scares them?', 'What do they fear at night?'])
+    expect(renameCategory(twice, 'Q', q.name)).toEqual(twice)
+    expect(renameCategory(data, 'T', 'Renamed').categories.find((c) => c.id === 'T')?.formerNames).toBeUndefined()
+  })
 })
 
 describe('reparentCategory', () => {

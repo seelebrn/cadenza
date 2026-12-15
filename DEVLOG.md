@@ -4328,3 +4328,57 @@ up by the results draft. What they miss most: seeing the canevas at once, filing
   history. Checked in a debug instance on an AQA test project, then the results draft in Word.
 - The getting-started guide's IPA and AQA slides describe the new screens, with new screenshots.
 - 610 tests pass.
+
+### From A to Z for IPA and AQA (2026-12-15)
+
+Asked whether Cadenza could carry an IPA or AQA study from start to end, I listed the frictions; the
+user, whose students increasingly do IPA, asked for five fixes, with a French interface by default.
+
+- AQA: the note form's question field suggests the canevas's questions (a datalist) and a note asking
+  one is filed under it (`matchingQuestion`, wording folded: accents, case, typographic apostrophes —
+  a test caught the ’); the passage menu's *Answer a question…* picks one from a list. The note
+  actions now return the note's id, so a note can be filed in the same undo step.
+- IPA: an "Énoncé expérientiel" note type (seeded; `ipaStatements.ts` recognizes it in French or
+  English) and `NoteRecord.derivedFrom`, the exploratory notes a statement is drawn from, chosen in
+  the passage menu's *Write an experiential statement…*, shown in the margin and the note window,
+  pruned when a source note is deleted.
+- An IPA results draft (`axis: 'ipa'`): per group theme, each participant with their personal
+  themes, located quotes and statements, prompts on convergence and divergence.
+- Line numbers (`citation.ts`): lines are paragraphs wrapped at 60 characters — 72 wrapped twice on
+  screen in the reader's column; fixed for good, since changing it would shift every cited line.
+  The reader renders each line as a block inside the paragraph, so selection offsets and margin bars
+  are unchanged (`splitRunsIntoLines`). Copied quotes, IPA tables, the AQA workspace and the IPA
+  draft cite "l. 12–14" when the project numbers lines; Export › *Transcripts, numbered* for appendices.
+- French interface (`i18n.ts`: `t(en, fr)` side by side, no catalog; a FR | EN switch, French by
+  default; main-process dialogs follow over IPC). Five subagents translated disjoint sets of screens
+  with one glossary (Espace de travail, Analyse, Tableau, Extraits, TEP/TEG…); I wired the shared
+  strings (note attachments, spreadsheet headers, dates) and reviewed the result in the app. The
+  getting-started guide followed: French labels, new screenshots.
+
+Then, from the user's own testing:
+- In the Notes tree nothing told a PET from a sub-theme or a GET: clusters now carry their IPA role
+  (`ipaClusterRoles`), shown only in projects visibly doing IPA.
+- A passage with only notes isn't highlighted, so its menu — where a statement is drawn from its
+  notes — was out of reach: a note's name in the margin now works as a code's (click selects,
+  double-click opens the menu, right-click opens the note).
+- Making a participant's folder meant guessing a naming rule: *+ Cluster* › *Interview folder* now
+  ties a cluster to an interview (`folderFor`), the workshop has *Create their folder*, and names
+  like "Dossier Camille" are recognized.
+
+### One configuration per method (2026-12-15)
+
+A colleague of the user's suggested a radical step: choose your method, see only its tools. Choices:
+at creation and changeable; a "free" mode kept (Kaufmann, mixed methods, and every project made
+before); IPA without the Codes panel; AQA keeping the board, codes and case comparison.
+
+- `shared/methods.ts`: `ProjectData.method`, the note types each method seeds (a reflexive note for
+  thematic analysis, the three exploratory types and statements for IPA, none for AQA), and
+  `applyMethod`, which adds what is missing and never removes; IPA starts with line numbers, AQA with
+  paragraph numbers. `createEmptyProject(name, method)`.
+- `lib/methods.ts`: one table of what each method shows — the Codes panel, Analysis tabs, export
+  modes and draft axes, question-clusters and the question field, IPA folders and statements —
+  read by the screens. Analysis opens on the method's own first tab when a project or method changes.
+- The home screen asks for the method; the project's header lets it change. The home page now
+  scrolls when it is taller than the window.
+- Two test projects (IPA mid-step 7, AQA mid-canevas) were made from the example's interviews for the
+  user to try. 628 tests pass.

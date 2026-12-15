@@ -6,6 +6,50 @@ short, user-facing version — see `DEVLOG.md` for the full narrated development
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-15
+
+### Added
+- **Choose your method, see only its tools.** A new project starts by choosing its method:
+  *thematic analysis* (inductive / reflexive), *IPA*, *AQA*, or *free* (every tool, as before; the
+  mode of existing projects). Only what the method uses shows: thematic analysis has codes,
+  clusters and reflexive notes; IPA works with notes only — no Codes panel — its three exploratory
+  note types and experiential statements, the PETs → GETs workshop, the IPA tables and draft, and
+  line numbers; AQA has the canevas workspace, question-and-answer notes, codes, the board and case
+  comparison. Analysis and Export show the method's tabs, the passage menu its actions, *+ Cluster*
+  its kinds. The method can be changed at the top of the project: that only changes what shows, and
+  adds the note types the new method uses; nothing is ever removed.
+- **The interface in French, by default**, or in English: FR | EN on the home screen and in the
+  project's header (a per-computer choice). File dialogs follow it, and exports start in it.
+- **AQA: answer a question of the canevas right from the passage.** In the note form, the question
+  field suggests the canevas's questions, and a note asking one of them is filed under it at once;
+  double-clicking a passage offers *Answer a question…*, with a list of the questions. In the AQA
+  workspace, an answer to file worded like a question of the canevas can be filed under it in one
+  click.
+- **IPA: an "experiential statement" note type, drawn from the exploratory notes.** New projects
+  have it (older ones can add it from the IPA workshop); double-clicking a passage offers *Write an
+  experiential statement…*, with the passage's notes it is drawn from, kept with it and shown in the
+  margin and in the note's window. A passage with only notes on it isn't highlighted in the text, so
+  a note's name in the coding margin now works as a code's: click selects its passage, double-click
+  opens the passage's menu, right-click opens the note.
+- **IPA: each cluster says what it is.** In a project doing IPA (an experiential statement written,
+  or a group theme made in the workshop), the Codes and Notes trees and the board label each cluster
+  *PET · Camille*, *sub-theme*, *GET · 2/3* or *folder* (a participant's), read as the IPA workshop
+  reads them, instead of a plain "cluster". With the note-type filter set to experiential statements,
+  the Notes tree then reads as the IPA hierarchy: group theme › personal theme › sub-theme ›
+  statements. A participant's folder is made with *+ Cluster* › *Interview folder*, choosing the
+  interview it stands for (whatever its name), or from the IPA workshop (*Create their folder*,
+  which files there their personal themes not yet gathered); a cluster named "Camille", "Dossier
+  Camille" or "Entretien de Camille" is also taken for Camille's folder.
+- **IPA results draft**: Export › Results draft › *IPA: by group theme* — one section per group
+  experiential theme, each participant with the personal theme it gathers, their passages cited with
+  where they are, each followed by its experiential statements, and prompts for convergence and
+  divergence.
+- **Line numbers.** The reader can number paragraphs or lines (*No numbers / ¶ numbers / Line
+  numbers*, kept in the project); lines are the transcript wrapped at a fixed width, the same in
+  every export. Quotes copied, IPA tables, the AQA workspace and the IPA draft then cite
+  "l. 12–14" rather than "§3". Export › *Transcripts, numbered* gives every interview with those
+  numbers, for an appendix.
+
 ## [0.11.0] - 2026-12-15
 
 ### Added

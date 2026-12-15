@@ -736,9 +736,11 @@ interface NoteCardProps {
    * remove it from, and shows an "Unfile" shortcut on the card itself. */
   sourceClusterId?: string
   depth?: number
+  /** Leaves out where the note is attached — shown already around it (an interpretive sheet). */
+  hideAttachment?: boolean
 }
 
-export function NoteCard({ note, sourceClusterId, depth = 0 }: NoteCardProps): JSX.Element {
+export function NoteCard({ note, sourceClusterId, depth = 0, hideAttachment = false }: NoteCardProps): JSX.Element {
   const t = useT()
   const language = useLanguage()
   // Promote to a code or a question only where the method has them.
@@ -817,7 +819,7 @@ export function NoteCard({ note, sourceClusterId, depth = 0 }: NoteCardProps): J
     >
       <div className="mb-1 flex items-center justify-between gap-2 text-slate-400">
         <span className="flex min-w-0 items-center gap-1.5">
-          <span className="truncate font-medium text-slate-500">{description.label}</span>
+          {!hideAttachment && <span className="truncate font-medium text-slate-500">{description.label}</span>}
           {category && (
             <span
               className="flex-shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium text-white"

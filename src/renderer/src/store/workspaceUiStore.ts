@@ -12,7 +12,7 @@ export interface ActiveSpan {
 export type SidebarTab = 'codes' | 'notes'
 export type BoardFocus = { kind: 'fit' } | { kind: 'ref'; refType: 'code' | 'note' | 'cluster'; refId: string }
 export type MainView = 'workspace' | 'analysis' | 'board' | 'export'
-export type AnalysisTab = 'retrieval' | 'search' | 'categories' | 'compare' | 'ipa' | 'aqa' | 'cooccurrence' | 'journal'
+export type AnalysisTab = 'retrieval' | 'search' | 'categories' | 'compare' | 'ipa' | 'aqa' | 'cooccurrence' | 'journal' | 'fiches'
 
 /** The Retrieval view's note filters. */
 export interface NoteRetrievalUiFilters {

@@ -4432,3 +4432,37 @@ From the user's trying of 0.12.2:
   than *Codes & items* where a method has no items, *typed in* rather than *MANUAL*, *cards* rather
   than *items* on the board.
 - 636 tests pass; type-check clean; each change tried in the app.
+
+### The interpretive sheet (2026-12-15)
+
+The user, new to Kaufmann, asked whether Cadenza suits the comprehensive interview and whether its
+*fiche interprétative* had an equivalent. It had the parts (notes on passages and on a document, a
+note type, clusters, tags) but no place where one interview's sheet reads as a whole.
+- `lib/fiche.ts`: `buildFiche` gathers, for one document, the notes on it as a whole (interpretive
+  sheets first) and the notes on its passages in the order of the text, with their location (§ or
+  lines, as the project cites), the codes on the passage, the clusters the note is filed in, and the
+  key-phrase tag (`phrase-clé`, read however it is written). Reflexive notes stay in the journal. An
+  option keeps only interpretive sheets and key phrases. `buildFicheReport` exports one sheet or all.
+- `FicheView.tsx`, *Analysis › Sheets* (Kaufmann, second after *Compare cases*; free): the case's
+  attributes, its synthesis with a field for a new one, then each commented passage (its location
+  jumps to the reader; a ★ toggles the key phrase), then the hypotheses the case feeds. `NoteCard`
+  takes `hideAttachment`, the sheet saying already which interview it is.
+- The Kaufmann example: 16 commented passages (6 key phrases) across the three interviews, three
+  hypotheses as sub-clusters of *Hypothèses en cours*, each with its definition. Its three case
+  syntheses had details the transcripts don't say (Léa "confiding in a former classmate" is Camille's
+  §20; Léa's team is in fact supportive, §7); rewritten from the texts. Made with the shared ops
+  (`addNoteToSelection`, `createCategory`, `materializeChildClusters` as the store does).
+- Checked in the debug instance on a copy of the example: the sheet of each interview, the ★ toggle
+  there and back, the board's plan with the new clusters. 641 tests pass; type-check clean.
+
+### AQA's name in English, and the guide's Kaufmann part (2026-12-15)
+
+- The user asked whether "analysis through analytic questioning" was the English name of Paillé &
+  Mucchielli's method. No established English translation was found (Paillé publishes in French;
+  Érudit's English pages leave the term as is): it was ours. The English interface and the site now
+  keep the French name, *analyse par questionnement analytique*, after "AQA".
+- The sheet's field for a new synthesis folds behind *+ Add to the case* once the case has one.
+- The guide gets a part 6, *Entretien compréhensif* (divider, four steps, two screens: the sheet,
+  *Compare cases › Side by side* on a hypothesis), its contents become 4 + 3 cards, *Pour bien
+  démarrer* becomes part 7, and the Kaufmann card of *Autres démarches* gives way to portraits.
+  Checked rendered through LibreOffice; validated against the previous deck.

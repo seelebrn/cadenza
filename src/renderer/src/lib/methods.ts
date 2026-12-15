@@ -25,7 +25,7 @@ export interface MethodFeatures {
   draftAxes: ResultsDraftAxis[]
 }
 
-const ALL_TABS: AnalysisTab[] = ['retrieval', 'search', 'categories', 'compare', 'ipa', 'aqa', 'cooccurrence', 'journal']
+const ALL_TABS: AnalysisTab[] = ['retrieval', 'search', 'categories', 'compare', 'ipa', 'aqa', 'cooccurrence', 'journal', 'fiches']
 
 export const FEATURES: Record<Method, MethodFeatures> = {
   thematic: {
@@ -62,7 +62,7 @@ export const FEATURES: Record<Method, MethodFeatures> = {
     questions: false,
     ipa: false,
     items: true,
-    analysisTabs: ['compare', 'retrieval', 'search', 'categories', 'journal'],
+    analysisTabs: ['compare', 'fiches', 'retrieval', 'search', 'categories', 'journal'],
     exportModes: ['draft', 'standard'],
     draftAxes: ['case', 'theme']
   },
@@ -92,7 +92,7 @@ export function methodLabel(method: Method, t: Translate): string {
     case 'ipa':
       return t('IPA (interpretative phenomenological analysis)', 'IPA (analyse phénoménologique interprétative)')
     case 'aqa':
-      return t('AQA (analysis through analytic questioning)', 'AQA (analyse par questionnement analytique)')
+      return t('AQA (analyse par questionnement analytique, Paillé & Mucchielli)', 'AQA (analyse par questionnement analytique)')
     case 'kaufmann':
       return t('Comprehensive interview (Kaufmann)', 'Entretien compréhensif (Kaufmann)')
     case 'free':
@@ -129,7 +129,7 @@ export function methodHint(method: Method, t: Translate): string {
       )
     case 'aqa':
       return t(
-        'A canevas of questions, answers written on the passages, a synthetic answer per question.',
+        'Analysing by putting questions to the corpus: a canevas of questions, answers written on the passages, a synthetic answer per question.',
         'Un canevas de questions, des réponses écrites sur les passages, une réponse synthétique par question.'
       )
     case 'kaufmann':

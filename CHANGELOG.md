@@ -4,6 +4,23 @@ All notable changes to Cadenza are documented here, most recent first. This is t
 short, user-facing version — see `DEVLOG.md` for the full narrated development log
 (what was reported, why each fix happened, and how it was verified).
 
+## [0.13.1] - 2026-12-15
+
+### Added
+- **Kaufmann: the interpretive sheet of each interview.** *Analysis › Sheets* shows, for one
+  interview, what is written on the case as a whole, then every commented passage in the order of
+  the text — where it is, its codes, the clusters (hypotheses) its note is filed in. A passage can be
+  marked as a *key phrase* in one click. One sheet, or every sheet, exports to Word, HTML or PDF.
+- **A fuller Kaufmann example.** Commented passages in each interview, key phrases, three hypotheses
+  as clusters (under *Hypotheses in progress*), and case syntheses checked against the transcripts.
+
+### Changed
+- **AQA keeps its French name in English.** No established English translation of Paillé &
+  Mucchielli's *analyse par questionnement analytique* exists; the English interface and the site
+  now name it as such instead of an invented "analysis through analytic questioning".
+- **The guide has a part on the comprehensive interview**: the steps, the sheet and *Compare cases*
+  side by side, with two new screenshots.
+
 ## [0.13.0] - 2026-12-15
 
 ### Added

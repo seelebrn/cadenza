@@ -6,6 +6,13 @@ short, user-facing version — see `DEVLOG.md` for the full narrated development
 
 ## [Unreleased]
 
+## [0.12.2] - 2026-12-15
+
+### Added
+- **A project without a method is offered one.** A project made before methods existed opens with a
+  banner: choose *thematic analysis*, *IPA* or *AQA* to see only its tools, keep every tool (*free*),
+  or decide *later*. Once chosen, it is recorded in the project and not asked again.
+
 ## [0.12.1] - 2026-12-15
 
 ### Changed

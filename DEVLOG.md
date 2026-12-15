@@ -4399,3 +4399,12 @@ From the user's trying of 0.12.0:
   IPA and AQA test projects; the free mode keeps the mixed example. Checked by opening each in
   `electron .`: the debug launch from `out/main` resolves `resources/` wrongly, as it always did.
 - 630 tests pass.
+
+### A method offered to older projects (2026-12-15)
+
+The user saw the IPA and AQA tabs in what they took for a thematic-analysis project: it was a project
+made before methods, hence in free mode, where everything shows. Hiding them per method stays right
+(the workshops serve only their method; Retrieval, Clusters, Compare and Co-occurrence all serve
+thematic analysis). A project without a method now opens with a banner offering thematic analysis,
+IPA, AQA, keeping every tool (recorded as free), or later; the mixed example records "free" so it
+isn't asked. Checked on a copy of an older project. 630 tests pass.

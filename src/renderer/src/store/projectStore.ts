@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { applyMethod as applyMethodOp, type Method } from '@shared/methods'
+import { applyMethod as applyMethodOp, ensureInterviewFolders, fileStatementInFolder, type Method } from '@shared/methods'
 import { t } from '../lib/i18n'
 import type { QdpxImportReport } from '@shared/refiQda'
 import type {
@@ -133,7 +133,7 @@ interface ProjectState {
   openRecent: (filePath: string) => Promise<void>
   /** Opens the bundled example project via a save-a-copy dialog (see
    * ProjectHome's "Explore an example" button). No-op if the user cancels. */
-  openExample: () => Promise<void>
+  openExample: (method?: Method) => Promise<void>
   save: () => Promise<void>
   saveAs: () => Promise<void>
   closeProject: () => void
@@ -506,9 +506,9 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     }
   },
 
-  openExample: async () => {
+  openExample: async (method) => {
     try {
-      const result = await window.api.project.openExample()
+      const result = await window.api.project.openExample(method)
       if (!result) return
       set({
         data: result.data,
@@ -682,7 +682,11 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
         const relPath = document.assetRelPath
         set((state) => ({ assets: { ...state.assets, [relPath]: assetBytes } }))
       }
-      get().updateProject((data) => ({ ...data, documents: [...data.documents, document] }))
+      // In IPA, the new interview gets its folder at once.
+      get().updateProject((data) => {
+        const next = { ...data, documents: [...data.documents, document] }
+        return next.method === 'ipa' ? ensureInterviewFolders(next) : next
+      })
     } catch (e) {
       set({ error: t(`Could not import document: ${(e as Error).message}`, `Impossible d'importer le document : ${(e as Error).message}`) })
     } finally {
@@ -730,7 +734,8 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     const { data } = get()
     if (!data) return null
     const result = addNoteOp(data, { attachedTo, question, answer, tags, noteCategoryId })
-    get().updateProject(() => result.data)
+    // In IPA, a statement lands in its interview's folder.
+    get().updateProject(() => fileStatementInFolder(result.data, result.noteId))
     return result.noteId
   },
 
@@ -749,11 +754,12 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       noteCategoryId,
       derivedFrom
     })
-    get().updateProject(() => result.data)
+    get().updateProject(() => fileStatementInFolder(result.data, result.noteId))
     return result.noteId
   },
 
-  updateNote: (noteId, patch) => get().updateProject((data) => updateNoteOp(data, noteId, patch)),
+  // A note turned into a statement (its type changed) lands in its folder too.
+  updateNote: (noteId, patch) => get().updateProject((data) => fileStatementInFolder(updateNoteOp(data, noteId, patch), noteId)),
 
   deleteNote: (noteId) => get().updateProject((data) => deleteNoteOp(data, noteId)),
 

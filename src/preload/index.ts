@@ -10,7 +10,7 @@ const api: CadenzaApi = {
     saveAs: (data, assets) => ipcRenderer.invoke('project:save-as', data, assets),
     getRecent: () => ipcRenderer.invoke('project:get-recent'),
     removeRecent: (filePath) => ipcRenderer.invoke('project:remove-recent', filePath),
-    openExample: () => ipcRenderer.invoke('project:open-example'),
+    openExample: (method) => ipcRenderer.invoke('project:open-example', method),
     listBackups: (projectId) => ipcRenderer.invoke('project:list-backups', projectId),
     restoreBackup: (projectId, fileName) =>
       ipcRenderer.invoke('project:restore-backup', projectId, fileName),

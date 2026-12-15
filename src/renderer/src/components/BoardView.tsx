@@ -37,6 +37,18 @@ import ClusterFrame from './ClusterFrame'
 import { normalizeForFilter } from '../lib/noteFilter'
 import { layoutOverviewLabels, OVERVIEW_LINE_HEIGHT, OVERVIEW_PAD_X, OVERVIEW_PAD_Y } from '../lib/overviewLabels'
 import { plural, useLanguage, useT } from '../lib/i18n'
+import { useFeatures } from '../lib/methods'
+import { isStatementCategory } from '@shared/ipaStatements'
+
+// On by default: in IPA, the board is where statements become themes.
+const STATEMENTS_ONLY_KEY = 'cadenza.boardStatementsOnly'
+function readStatementsOnly(): boolean {
+  try {
+    return localStorage.getItem(STATEMENTS_ONLY_KEY) !== 'off'
+  } catch {
+    return true
+  }
+}
 import type { UiLanguage } from '../lib/i18n'
 
 /** On-screen width of a string in the board's overview-name font, cached:
@@ -170,6 +182,8 @@ function computeClusterMoveSnap(
 }
 
 function BoardView(): JSX.Element {
+  const features = useFeatures()
+  const [statementsOnlyChoice, setStatementsOnlyChoice] = useState(readStatementsOnly)
   const data = useProjectStore((s) => s.data)
   const createBoard = useProjectStore((s) => s.createBoard)
   const deleteBoard = useProjectStore((s) => s.deleteBoard)
@@ -375,10 +389,25 @@ function BoardView(): JSX.Element {
     )
   }, [data, currentBoard, explicitClusters])
 
+  // IPA: the board can show experiential statements alone, without the
+  // exploratory notes they are drawn from (filtered before placing, so the
+  // hidden notes leave no gaps).
+  const statementTypeIds = useMemo(
+    () => new Set((data?.noteCategories ?? []).filter(isStatementCategory).map((c) => c.id)),
+    [data?.noteCategories]
+  )
+  const canShowStatementsOnly = features.ipa && statementTypeIds.size > 0
+  const statementsOnly = canShowStatementsOnly && statementsOnlyChoice
   const items = useMemo<BoardItem[]>(() => {
     if (!data || !currentBoard) return []
-    return getVisibleBoardItems(currentBoard, explicitItems, data.codes, data.notes, data.categories, clusters, links)
-  }, [data, currentBoard, explicitItems, clusters, links])
+    const isStatement = (noteId: string): boolean => {
+      const type = data.notes.find((n) => n.id === noteId)?.noteCategoryId
+      return type !== null && type !== undefined && statementTypeIds.has(type)
+    }
+    const notes = statementsOnly ? data.notes.filter((n) => isStatement(n.id)) : data.notes
+    const explicit = statementsOnly ? explicitItems.filter((i) => i.refType !== 'note' || isStatement(i.refId)) : explicitItems
+    return getVisibleBoardItems(currentBoard, explicit, data.codes, notes, data.categories, clusters, links)
+  }, [data, currentBoard, explicitItems, clusters, links, statementsOnly, statementTypeIds])
 
   // Map mode (below MAP_ZOOM): the cards filed in a cluster on this board
   // are not drawn — the cluster's fill and its name's counts stand for them.
@@ -1844,6 +1873,27 @@ function BoardView(): JSX.Element {
           >
             {t('Plan', 'Plan')}
           </button>
+          {canShowStatementsOnly && (
+            <button
+              className={`rounded border px-1.5 py-0.5 ${statementsOnly ? 'border-slate-700 bg-slate-700 text-white' : 'border-slate-300 hover:bg-slate-100'}`}
+              aria-pressed={statementsOnly}
+              title={t(
+                'Show only the experiential statements, without the exploratory notes they are drawn from',
+                'N’afficher que les énoncés expérientiels, sans les notes exploratoires dont ils sont tirés'
+              )}
+              onClick={() => {
+                const next = !statementsOnlyChoice
+                setStatementsOnlyChoice(next)
+                try {
+                  localStorage.setItem(STATEMENTS_ONLY_KEY, next ? 'on' : 'off')
+                } catch {
+                  // Kept for this session only.
+                }
+              }}
+            >
+              {t('Statements only', 'Énoncés seulement')}
+            </button>
+          )}
           <span className="tabular-nums">{Math.round(zoom * 100)}%</span>
           <button
             className="rounded border border-slate-300 px-1.5 py-0.5 hover:bg-slate-100"

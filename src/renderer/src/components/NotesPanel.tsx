@@ -701,6 +701,8 @@ interface NoteCardProps {
 function NoteCard({ note, sourceClusterId, depth = 0 }: NoteCardProps): JSX.Element {
   const t = useT()
   const language = useLanguage()
+  // Promote to a code or a question only where the method has them.
+  const cardFeatures = useFeatures()
   const data = useProjectStore((s) => s.data)
   const updateNote = useProjectStore((s) => s.updateNote)
   const deleteNote = useProjectStore((s) => s.deleteNote)
@@ -853,12 +855,12 @@ function NoteCard({ note, sourceClusterId, depth = 0 }: NoteCardProps): JSX.Elem
             >
               {t('Edit', 'Modifier')}
             </button>
-            {note.attachedTo.kind === 'segment' && (
+            {cardFeatures.codes && note.attachedTo.kind === 'segment' && (
               <button className="text-slate-500 hover:underline" onClick={handlePromote}>
                 {t('Promote to code', 'Transformer en code')}
               </button>
             )}
-            {(note.question?.trim() || note.answer.trim()) && (
+            {cardFeatures.questions && (note.question?.trim() || note.answer.trim()) && (
               <button
                 className="text-slate-500 hover:underline"
                 title={t(

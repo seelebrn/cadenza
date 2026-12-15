@@ -4,7 +4,7 @@ import FeedbackLink from './FeedbackLink'
 import type { QdpxImportReport } from '@shared/refiQda'
 import LanguageSwitch from './LanguageSwitch'
 import { METHODS, type Method } from '@shared/methods'
-import { methodHint, methodLabel } from '../lib/methods'
+import { methodHint, methodLabel, methodShortLabel } from '../lib/methods'
 import { plural, useLanguage, useT } from '../lib/i18n'
 
 function ProjectHome(): JSX.Element {
@@ -98,13 +98,13 @@ function ProjectHome(): JSX.Element {
         {t('New to Cadenza?', 'Vous découvrez Cadenza ?')}{' '}
         <button
           className="font-medium text-slate-700 underline hover:text-slate-900"
-          onClick={() => void openExample()}
+          onClick={() => void openExample(method)}
         >
-          {t('Explore an example project', "Explorer un projet d'exemple")}
+          {t('Explore an example project', "Explorer un projet d'exemple")} ({methodShortLabel(method, t)})
         </button>{' '}
         {t(
-          '— a small fictional study, already coded, notated, and organized into a thematic map.',
-          '— une petite étude fictive, déjà codée, annotée et organisée en carte thématique.'
+          '— a small fictional study, already worked through with the method chosen above.',
+          '— une petite étude fictive, déjà travaillée avec la méthode choisie ci-dessus.'
         )}
       </p>
 

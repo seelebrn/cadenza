@@ -37,9 +37,11 @@ const QDPX_FILE_FILTERS = (): Electron.FileFilter[] => [
  * button. Shipped via electron-builder's `extraResources` (see
  * package.json), landing at <resources>/sample-projects in a packaged
  * build; in dev mode the equivalent files live in the repo itself. */
-function sampleProjectPath(): string {
+function sampleProjectPath(method?: Method): string {
   const base = isDev ? join(app.getAppPath(), 'resources') : process.resourcesPath
-  return join(base, 'sample-projects', 'example.qdaproj')
+  // One example per method; the free mode keeps the mixed one.
+  const file = method === 'thematic' || method === 'ipa' || method === 'aqa' ? `example-${method}.qdaproj` : 'example.qdaproj'
+  return join(base, 'sample-projects', file)
 }
 
 const REPORT_FILE_FILTERS = (format: ReportExportFormat): { name: string; extensions: string[] }[] =>
@@ -184,17 +186,18 @@ function registerProjectHandlers(): void {
     removeRecentProject(filePath)
   )
 
-  ipcMain.handle('project:open-example', async () => {
+  ipcMain.handle('project:open-example', async (_event, method?: Method) => {
+    const suffix = method === 'thematic' ? tr(' (thematic analysis)', ' (ATI-ATR)') : method === 'ipa' ? ' (IPA)' : method === 'aqa' ? ' (AQA)' : ''
     const result = await dialog.showSaveDialog({
       title: tr('Save the example project as…', "Enregistrer le projet d'exemple sous…"),
-      defaultPath: tr('Cadenza — Example.qdaproj', 'Cadenza — Exemple.qdaproj'),
+      defaultPath: tr(`Cadenza — Example${suffix}.qdaproj`, `Cadenza — Exemple${suffix}.qdaproj`),
       filters: PROJECT_FILE_FILTERS()
     })
     if (result.canceled || !result.filePath) return null
     // The bundled file is copied to a path the user owns and can edit
     // freely, rather than opened in place — the shipped copy stays a
     // pristine template for next time.
-    await copyFile(sampleProjectPath(), result.filePath)
+    await copyFile(sampleProjectPath(method), result.filePath)
     const { data, assets } = await readProjectFile(result.filePath)
     await addRecentProject({
       filePath: result.filePath,

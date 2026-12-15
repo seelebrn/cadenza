@@ -43,7 +43,8 @@ export interface CadenzaApi {
     removeRecent: (filePath: string) => Promise<RecentProjectEntry[]>
     /** Shows a save dialog, copies the bundled example project to that path,
      * and opens the copy. Null = user canceled. */
-    openExample: () => Promise<OpenProjectResult | null>
+    /** The example project of a method (thematic, IPA, AQA, or the mixed one for free). */
+    openExample: (method?: 'thematic' | 'ipa' | 'aqa' | 'free') => Promise<OpenProjectResult | null>
     /** Every automatic backup on file for this project, oldest first. See
      * main/backups.ts for the retention policy. */
     listBackups: (projectId: string) => Promise<BackupEntry[]>

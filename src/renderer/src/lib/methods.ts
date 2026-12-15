@@ -110,7 +110,7 @@ export function methodShortLabel(method: Method, t: Translate): string {
     case 'aqa':
       return 'AQA'
     case 'kaufmann':
-      return 'Kaufmann'
+      return t('Comprehensive interview', 'Entretien compréhensif')
     case 'free':
       return t('Free', 'Libre')
   }

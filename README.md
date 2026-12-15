@@ -59,17 +59,17 @@ need only one of them, and you can ignore everything else (`.blockmap`, `.yml`,
 
 | Your computer | File to click | Size |
 |---|---|---|
-| **Windows** 10 or 11 | `Cadenza-Setup-0.13.2.exe` | about 90 MB |
-| **Mac** with an Apple chip (M1, M2, M3, M4) | `Cadenza-0.13.2-arm64.dmg` | about 110 MB |
-| **Linux** | `Cadenza-0.13.2.AppImage` | about 130 MB |
+| **Windows** 10 or 11 | `Cadenza-Setup-0.13.3.exe` | about 90 MB |
+| **Mac** with an Apple chip (M1, M2, M3, M4) | `Cadenza-0.13.3-arm64.dmg` | about 110 MB |
+| **Linux** | `Cadenza-0.13.3.AppImage` | about 130 MB |
 
-The number in the name (0.13.2 here) is the version; yours may be higher. Your browser saves the
+The number in the name (0.13.3 here) is the version; yours may be higher. Your browser saves the
 file in your **Downloads** folder.
 
 - *Not sure which Mac you have?* Apple menu → **About This Mac**. If the line says **Chip:
   Apple M…**, the file above is the right one. If it says **Processor: Intel**, Cadenza has no
   build for that Mac yet.
-- *On Windows, can't or don't want to install?* Take `Cadenza-0.13.2.exe` (without "Setup")
+- *On Windows, can't or don't want to install?* Take `Cadenza-0.13.3.exe` (without "Setup")
   instead. It is the same app in portable form: it runs when you double-click it, with nothing
   installed, and can live on a USB stick.
 
@@ -144,18 +144,18 @@ dizaine de fichiers apparaissent. Un seul vous concerne ; ignorez tous les autre
 
 | Votre ordinateur | Fichier à cliquer | Taille |
 |---|---|---|
-| **Windows** 10 ou 11 | `Cadenza-Setup-0.13.2.exe` | environ 90 Mo |
-| **Mac** à puce Apple (M1, M2, M3, M4) | `Cadenza-0.13.2-arm64.dmg` | environ 110 Mo |
-| **Linux** | `Cadenza-0.13.2.AppImage` | environ 130 Mo |
+| **Windows** 10 ou 11 | `Cadenza-Setup-0.13.3.exe` | environ 90 Mo |
+| **Mac** à puce Apple (M1, M2, M3, M4) | `Cadenza-0.13.3-arm64.dmg` | environ 110 Mo |
+| **Linux** | `Cadenza-0.13.3.AppImage` | environ 130 Mo |
 
-Le nombre dans le nom (ici 0.13.2) est le numéro de version ; le vôtre peut être plus élevé. Le
+Le nombre dans le nom (ici 0.13.3) est le numéro de version ; le vôtre peut être plus élevé. Le
 navigateur enregistre le fichier dans votre dossier **Téléchargements**.
 
 - *Vous ne savez pas quel Mac vous avez ?* Menu Pomme → **À propos de ce Mac**. Si la ligne
   indique **Puce : Apple M…**, le fichier ci-dessus est le bon. Si elle indique **Processeur :
   Intel**, Cadenza n'existe pas encore pour ce Mac.
 - *Sous Windows, vous ne pouvez pas ou ne voulez pas installer ?* Prenez plutôt
-  `Cadenza-0.13.2.exe` (sans « Setup »). C'est la même application en version portable : elle
+  `Cadenza-0.13.3.exe` (sans « Setup »). C'est la même application en version portable : elle
   se lance d'un double-clic, sans rien installer, et peut rester sur une clé USB.
 
 **4. Installez.**
@@ -218,7 +218,7 @@ analyse par questionnement analytique.
 (inductive / reflexive), IPA, AQA, the comprehensive interview (Kaufmann), or free — and only that
 method's tools show: codes, clusters and reflexive notes for thematic analysis; exploratory notes,
 experiential statements and the personal-to-group themes workshop, with line numbers, for IPA; the
-canevas of questions and its answers for AQA; for Kaufmann, sheets (a passage, its commentary) read
+canevas of questions and its answers for AQA; for the comprehensive interview, sheets (a passage, its commentary) read
 case by case, recurrent phrases, hypotheses filed in an evolving plan, with codes and inventory items
 only to find your way. Each method comes with its own example project. The
 method can be changed at any time; nothing is ever removed. The interface is in
@@ -320,10 +320,10 @@ between clusters and one-click tree or radial layouts — useful for building a 
   its own.
 - **Compare cases** — a clusters × cases table (IPA's group experiential themes: who contributes to
   each theme, and how many participants it gathers) and a side-by-side contrast of one cluster or code
-  across interviews (Kaufmann). Record **case attributes**
+  across interviews (comprehensive interview). Record **case attributes**
   (role, site, age band…) under a document's title, and both views can group cases by one —
   what do the nurses say vs. the managers.
-- **Sheets** — Kaufmann's sheets (a passage, the commentary below it), gathered by interview: what
+- **Sheets** — the comprehensive interview's sheets (Kaufmann's *fiches*: a passage, the commentary below it), gathered by interview: what
   is written on the case, then each commented passage in the order of the text, with its codes, the
   parts of the plan (clusters) it is filed in, and whether it is a striking or a recurrent phrase;
   exports to Word.
@@ -387,7 +387,7 @@ All nine planned phases are built and shipping:
 - [x] Retrieval and clusters — browse by code/note, theme/question cluster management
 - [x] Visual board — drag-and-drop clustering of codes/notes/quotes, labeled cluster-to-cluster
   links, tree/radial layouts for a thematic-map figure
-- [x] Cross-case comparison — Kaufmann contrastive view, IPA-style group experiential themes table
+- [x] Cross-case comparison — comprehensive-interview contrastive view, IPA-style group experiential themes table
 - [x] Exporters — codebook/notes/comparison reports and the results-draft writing aid
 - [x] Packaging — Windows/macOS/Linux builds, published to GitHub Releases by CI
 

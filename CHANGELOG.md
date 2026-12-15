@@ -4,6 +4,14 @@ All notable changes to Cadenza are documented here, most recent first. This is t
 short, user-facing version — see `DEVLOG.md` for the full narrated development log
 (what was reported, why each fix happened, and how it was verified).
 
+## [0.13.3] - 2026-12-15
+
+### Changed
+- **The method is called by its name: the comprehensive interview.** Kaufmann's own name for it,
+  *l'entretien compréhensif*, replaces "Kaufmann" alone where it named the method — the method box
+  at the top of a project, the example button and its project, the guide's contents, the site and
+  the README. His name stays where he is cited.
+
 ## [0.13.2] - 2026-12-15
 
 ### Changed

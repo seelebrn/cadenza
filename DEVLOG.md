@@ -4495,3 +4495,14 @@ listens to the tapes.
 Reported meanwhile: with sheets but no cluster, *Compare cases* asked to "create at least one
 code". In Kaufmann it now opens on clusters, and its empty state explains to create a cluster per
 hypothesis and file the sheets in it.
+
+### The method's name (2026-12-15)
+
+"Kaufmann" alone named the method in the method box, the example and the guide's contents, as if
+the method had no name of its own. It has: the book calls it *l'entretien compréhensif* some twenty
+times ("la méthode de l'entretien compréhensif"); "analyse compréhensive" never appears, and
+"sociologie compréhensive" names the Weberian tradition it belongs to, not the method. Short label,
+example project and file name, the guide's contents card (its title set smaller to keep one line),
+the site and the README now say *Entretien compréhensif* / *comprehensive interview*; Kaufmann
+stays as the cited author, as Paillé & Mucchielli do for AQA. The site's download links needed no
+change: they go through the GitHub API to the latest release, so they follow each version.

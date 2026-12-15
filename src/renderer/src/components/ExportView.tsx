@@ -36,8 +36,8 @@ const DRAFT_AXES: { value: ResultsDraftAxis; label: string; labelFr: string; hin
     value: 'case',
     label: 'By case',
     labelFr: 'Par cas',
-    hint: "One section per document, its quotes grouped by cluster, keeping each case's own logic — Kaufmann.",
-    hintFr: 'Une section par document, ses citations regroupées par cluster, en gardant la logique propre à chaque cas — Kaufmann.'
+    hint: "One section per document, its quotes grouped by cluster, keeping each case's own logic — the comprehensive interview (Kaufmann).",
+    hintFr: 'Une section par document, ses citations regroupées par cluster, en gardant la logique propre à chaque cas — entretien compréhensif (Kaufmann).'
   },
   {
     value: 'ipa',

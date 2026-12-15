@@ -196,7 +196,7 @@ function registerProjectHandlers(): void {
           : method === 'aqa'
             ? ' (AQA)'
             : method === 'kaufmann'
-              ? ' (Kaufmann)'
+              ? tr(' (comprehensive interview)', ' (entretien compréhensif)')
               : ''
     const result = await dialog.showSaveDialog({
       title: tr('Save the example project as…', "Enregistrer le projet d'exemple sous…"),

@@ -88,4 +88,27 @@ describe('buildCodingMargin', () => {
     expect(margin[0].labels).toHaveLength(n)
     expect(Math.max(...margin[0].bars.map((b) => b.lane))).toBe(MAX_LANES - 1)
   })
+
+  it('gives a note its type, its full text and its color, notes coming in the order of their types', () => {
+    const margin = buildCodingMargin('d1', STARTS, LENGTHS, {
+      codes: [],
+      segments: [seg('s1', 0, 5)],
+      codings: [],
+      notes: [
+        note('n1', 's1', { noteCategoryId: 'conc', answer: 'What it may mean' }),
+        note('n2', 's1', { noteCategoryId: 'desc', answer: 'What is said, at length' }),
+        note('n3', 's1', { answer: 'Untyped', question: 'Why?' })
+      ],
+      noteCategories: [
+        { id: 'desc', name: 'Descriptive', color: '#22c55e', createdAt: '0' },
+        { id: 'conc', name: 'Conceptual', color: '#ef4444', createdAt: '0' }
+      ]
+    })
+    expect(margin[0].labels.map((l) => [l.key, l.color, l.note])).toEqual([
+      ['n2', '#22c55e', { question: null, text: 'What is said, at length', categoryName: 'Descriptive' }],
+      ['n1', '#ef4444', { question: null, text: 'What it may mean', categoryName: 'Conceptual' }],
+      ['n3', NOTE_COLOR, { question: 'Why?', text: 'Untyped', categoryName: null }]
+    ])
+  })
 })
+

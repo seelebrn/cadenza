@@ -15,6 +15,7 @@ import { resolveSelectionOffsets } from '../lib/selection'
 import CaseAttributes from './CaseAttributes'
 import { buildCodingMargin, MAX_LANES, type MarginEntry } from '../lib/codingMargin'
 import PassageMenu, { type MenuPassage } from './PassageMenu'
+import type { NoteCategoryDef } from '@shared/types'
 
 // A synthetic id standing in for "the current active span" wherever a real
 // Coding/Segment id is expected, so it can ride through the same
@@ -51,6 +52,30 @@ function readMarginWidth(): number {
     return MARGIN_WIDTH_DEFAULT
   }
 }
+// "Notes in full": each note in the margin with its whole text and its type,
+// beside the passage — how an IPA student reads the descriptive, linguistic
+// and conceptual comments written on the transcript. A wider margin of its
+// own, kept apart from the one-line margin's width.
+const NOTES_FULL_KEY = 'cadenza.codingMarginNotesInFull'
+const FULL_WIDTH_KEY = 'cadenza.codingMarginFullWidth'
+const FULL_WIDTH_DEFAULT = 300
+const FULL_WIDTH_MAX = 560
+function readNotesInFull(): boolean {
+  try {
+    return localStorage.getItem(NOTES_FULL_KEY) === 'on'
+  } catch {
+    return false
+  }
+}
+function readFullMarginWidth(): number {
+  try {
+    const raw = Number(localStorage.getItem(FULL_WIDTH_KEY))
+    return raw > 0 ? Math.round(Math.min(FULL_WIDTH_MAX, Math.max(MARGIN_WIDTH_MIN, raw))) : FULL_WIDTH_DEFAULT
+  } catch {
+    return FULL_WIDTH_DEFAULT
+  }
+}
+const EMPTY_NOTE_CATEGORIES: NoteCategoryDef[] = []
 // The reader's width without the margin (Tailwind max-w-3xl), and what the
 // margin adds: labels, bars, and the two 8px gaps.
 const READER_WIDTH = 768
@@ -93,6 +118,7 @@ function DocumentReader(): JSX.Element {
   const segments = useProjectStore((s) => s.data?.segments ?? [])
   const codes = useProjectStore((s) => s.data?.codes ?? [])
   const notes = useProjectStore((s) => s.data?.notes ?? [])
+  const noteCategories = useProjectStore((s) => s.data?.noteCategories ?? EMPTY_NOTE_CATEGORIES)
   const editParagraph = useProjectStore((s) => s.editParagraph)
   const renameDocument = useProjectStore((s) => s.renameDocument)
   const moveSegment = useProjectStore((s) => s.moveSegment)
@@ -110,7 +136,16 @@ function DocumentReader(): JSX.Element {
   const [isEditingTitle, setIsEditingTitle] = useState(false)
   const [titleDraft, setTitleDraft] = useState('')
   const [showMargin, setShowMargin] = useState(readMarginPref)
-  const [marginWidth, setMarginWidth] = useState(readMarginWidth)
+  const [lineMarginWidth, setLineMarginWidth] = useState(readMarginWidth)
+  const [notesInFull, setNotesInFull] = useState(readNotesInFull)
+  const [fullMarginWidth, setFullMarginWidth] = useState(readFullMarginWidth)
+  // The width being used and dragged: the one of the current mode.
+  const marginWidth = notesInFull ? fullMarginWidth : lineMarginWidth
+  const setMarginWidth = (width: number): void =>
+    notesInFull
+      ? setFullMarginWidth(Math.round(Math.min(FULL_WIDTH_MAX, Math.max(MARGIN_WIDTH_MIN, width))))
+      : setLineMarginWidth(clampMarginWidth(width))
+  const marginWidthKey = notesInFull ? FULL_WIDTH_KEY : MARGIN_WIDTH_KEY
   // The reader's own width: in a narrow window (half a laptop screen) the
   // margin gives way, never taking more than about a third of the room, so
   // the text isn't squeezed into a column of single words.
@@ -182,11 +217,21 @@ function DocumentReader(): JSX.Element {
             document.id,
             paragraphStartOffsets,
             document.paragraphs.map((p) => p.length),
-            { codings, segments, codes, notes }
+            { codings, segments, codes, notes, noteCategories }
           )
         : [],
-    [document, showMargin, paragraphStartOffsets, codings, segments, codes, notes]
+    [document, showMargin, paragraphStartOffsets, codings, segments, codes, notes, noteCategories]
   )
+
+  function toggleNotesInFull(): void {
+    const next = !notesInFull
+    setNotesInFull(next)
+    try {
+      localStorage.setItem(NOTES_FULL_KEY, next ? 'on' : 'off')
+    } catch {
+      // Kept for this session only.
+    }
+  }
 
   function toggleMargin(): void {
     const next = !showMargin
@@ -247,7 +292,10 @@ function DocumentReader(): JSX.Element {
 
   const shownMarginWidth =
     readerWidth > 0
-      ? Math.min(marginWidth, Math.max(90, Math.floor((readerWidth - MAX_LANES * LANE_WIDTH - 16) * 0.35)))
+      ? Math.min(
+          marginWidth,
+          Math.max(90, Math.floor((readerWidth - MAX_LANES * LANE_WIDTH - 16) * (notesInFull ? 0.5 : 0.35)))
+        )
       : marginWidth
 
   function startResize(e: ReactPointerEvent<HTMLDivElement>): void {
@@ -257,13 +305,13 @@ function DocumentReader(): JSX.Element {
   }
   function moveResize(e: ReactPointerEvent<HTMLDivElement>): void {
     const drag = resizeRef.current
-    if (drag) setMarginWidth(clampMarginWidth(drag.startWidth + e.clientX - drag.startX))
+    if (drag) setMarginWidth(drag.startWidth + e.clientX - drag.startX)
   }
   function endResize(): void {
     if (!resizeRef.current) return
     resizeRef.current = null
     try {
-      localStorage.setItem(MARGIN_WIDTH_KEY, String(marginWidth))
+      localStorage.setItem(marginWidthKey, String(marginWidth))
     } catch {
       // Kept for this session only.
     }
@@ -439,13 +487,28 @@ function DocumentReader(): JSX.Element {
           {document.sourceFormat} · {document.paragraphs.length} paragraphs · imported{' '}
           {new Date(document.importedAt).toLocaleString()}
         </p>
-        <button
-          className="shrink-0 text-xs text-slate-500 hover:text-slate-800 hover:underline"
-          onClick={toggleMargin}
-          title="The codes and notes on each paragraph, in a column beside the text"
-        >
-          {showMargin ? 'Hide coding margin' : 'Show coding margin'}
-        </button>
+        <span className="flex shrink-0 gap-3">
+          {showMargin && (
+            <button
+              className="text-xs text-slate-500 hover:text-slate-800 hover:underline"
+              onClick={toggleNotesInFull}
+              title={
+                notesInFull
+                  ? 'Show each note on one line again'
+                  : 'Show each note in full in the margin, with its type — to read your exploratory comments beside the text'
+              }
+            >
+              {notesInFull ? 'Notes on one line' : 'Notes in full'}
+            </button>
+          )}
+          <button
+            className="text-xs text-slate-500 hover:text-slate-800 hover:underline"
+            onClick={toggleMargin}
+            title="The codes and notes on each paragraph, in a column beside the text"
+          >
+            {showMargin ? 'Hide coding margin' : 'Show coding margin'}
+          </button>
+        </span>
       </div>
       <CaseAttributes documentId={document.id} />
       <div className="relative space-y-4 text-sm leading-relaxed text-slate-800">
@@ -460,9 +523,9 @@ function DocumentReader(): JSX.Element {
             onPointerCancel={endResize}
             onMouseUp={(e) => e.stopPropagation()}
             onDoubleClick={() => {
-              setMarginWidth(MARGIN_WIDTH_DEFAULT)
+              setMarginWidth(notesInFull ? FULL_WIDTH_DEFAULT : MARGIN_WIDTH_DEFAULT)
               try {
-                localStorage.removeItem(MARGIN_WIDTH_KEY)
+                localStorage.removeItem(marginWidthKey)
               } catch {
                 // Nothing saved to clear.
               }
@@ -522,7 +585,9 @@ function DocumentReader(): JSX.Element {
                       return (
                         <button
                           key={entry.key}
-                          className={`flex w-full items-center gap-1 rounded-sm px-0.5 text-left text-[11px] leading-snug ${
+                          className={`flex w-full gap-1 rounded-sm px-0.5 text-left text-[11px] leading-snug ${
+                            notesInFull && entry.note ? 'mb-1 items-start' : 'items-center'
+                          } ${
                             isHovered ? 'bg-slate-100 font-medium text-slate-900' : 'text-slate-600'
                           } ${entry.kind === 'note' ? 'italic' : ''}`}
                           title={
@@ -545,10 +610,26 @@ function DocumentReader(): JSX.Element {
                         >
                           {entry.kind === 'code' ? (
                             <span className="h-2 w-2 shrink-0 rounded-sm" style={{ backgroundColor: entry.color }} />
-                          ) : (
-                            <span className="shrink-0 not-italic text-slate-400">✎</span>
+                          ) : notesInFull && entry.note ? null : (
+                            <span className="shrink-0 not-italic" style={{ color: entry.color }}>
+                              ✎
+                            </span>
                           )}
-                          <span className="truncate">{entry.label}</span>
+                          {notesInFull && entry.note ? (
+                            <span className="block min-w-0 flex-1 border-l-2 py-0.5 pl-1.5 not-italic" style={{ borderColor: entry.color }}>
+                              {entry.note.categoryName && (
+                                <span className="block text-[10px] font-semibold uppercase tracking-wide" style={{ color: entry.color }}>
+                                  {entry.note.categoryName}
+                                </span>
+                              )}
+                              {entry.note.question && (
+                                <span className="block whitespace-pre-wrap font-medium text-slate-800">{entry.note.question}</span>
+                              )}
+                              <span className="block whitespace-pre-wrap text-slate-700">{entry.note.text}</span>
+                            </span>
+                          ) : (
+                            <span className="truncate">{entry.label}</span>
+                          )}
                         </button>
                       )
                     })}

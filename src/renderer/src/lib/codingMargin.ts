@@ -1,4 +1,4 @@
-import type { CodeNode, Coding, NoteRecord, Segment } from '@shared/types'
+import type { CodeNode, Coding, NoteCategoryDef, NoteRecord, Segment } from '@shared/types'
 
 // The coding margin beside the reader: per paragraph, a label for every
 // code/item applied and every note written on a passage that *starts* in
@@ -16,6 +16,10 @@ export interface MarginEntry {
   label: string
   color: string
   segment: Segment
+  /** For a note, read in full (the margin's "notes in full" mode, where an
+   * IPA student reads the descriptive, linguistic and conceptual comments
+   * beside the text): its question, its whole text, its type. */
+  note?: { question: string | null; text: string; categoryName: string | null }
 }
 
 export interface MarginBar {
@@ -47,8 +51,19 @@ export function buildCodingMargin(
   documentId: string,
   paragraphStarts: number[],
   paragraphLengths: number[],
-  data: { codings: Coding[]; segments: Segment[]; codes: CodeNode[]; notes: NoteRecord[] }
+  data: {
+    codings: Coding[]
+    segments: Segment[]
+    codes: CodeNode[]
+    notes: NoteRecord[]
+    noteCategories?: NoteCategoryDef[]
+  }
 ): ParagraphMargin[] {
+  const categoryById = new Map((data.noteCategories ?? []).map((c) => [c.id, c]))
+  // Notes on one passage come in the order of their types (descriptive,
+  // linguistic, conceptual, as the catalog lists them), untyped last.
+  const categoryRank = new Map((data.noteCategories ?? []).map((c, i) => [c.id, i]))
+  const rankOf = new Map<string, number>()
   const segmentById = new Map(data.segments.map((s) => [s.id, s]))
   const codeById = new Map(data.codes.map((c) => [c.id, c]))
   const entries: MarginEntry[] = []
@@ -63,15 +78,32 @@ export function buildCodingMargin(
     if (at.kind !== 'segment') continue
     const segment = segmentById.get(at.segmentId)
     if (!segment || segment.documentId !== documentId) continue
-    entries.push({ key: note.id, kind: 'note', refId: note.id, label: noteLabel(note), color: NOTE_COLOR, segment })
+    // A note takes its type's color, so descriptive, linguistic and
+    // conceptual comments can be told apart at a glance.
+    const category = note.noteCategoryId ? categoryById.get(note.noteCategoryId) : undefined
+    rankOf.set(note.id, note.noteCategoryId ? categoryRank.get(note.noteCategoryId) ?? Infinity : Infinity)
+    entries.push({
+      key: note.id,
+      kind: 'note',
+      refId: note.id,
+      label: noteLabel(note),
+      color: category?.color ?? NOTE_COLOR,
+      segment,
+      note: { question: note.question?.trim() || null, text: note.answer.trim(), categoryName: category?.name ?? null }
+    })
+  }
+  const noteRank = (id: string): number => {
+    const rank = rankOf.get(id) ?? Infinity
+    return rank === Infinity ? Number.MAX_SAFE_INTEGER : rank
   }
   // Reading order: by where the passage starts, a longer one first (it
-  // encloses the shorter), codes before notes, then by name.
+  // encloses the shorter), codes before notes, notes by type, then by name.
   entries.sort(
     (a, b) =>
       a.segment.start - b.segment.start ||
       b.segment.end - a.segment.end ||
       (a.kind === b.kind ? 0 : a.kind === 'code' ? -1 : 1) ||
+      (a.kind === 'note' && b.kind === 'note' ? noteRank(a.key) - noteRank(b.key) : 0) ||
       a.label.localeCompare(b.label)
   )
 

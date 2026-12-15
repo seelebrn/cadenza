@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { buildTree, filterClusterTree, filterTreeByQuery, findTreeNode, pruneClaimed, treeHasMatch } from './codebookTree'
+import {
+  buildTree,
+  filterClusterTree,
+  filterClusterTreeByIds,
+  filterTreeByIds,
+  filterTreeByQuery,
+  findTreeNode,
+  pruneClaimed,
+  treeHasMatch
+} from './codebookTree'
 import { buildClusterTree } from './clusterTree'
 import type { CategoryRecord, CodeNode } from '@shared/types'
 
@@ -181,5 +190,27 @@ describe('filterClusterTree', () => {
     const clusters = [makeCategory('A', 'A')]
     const tree = buildClusterTree(clusters)
     expect(filterClusterTree(tree, fullCodeTree, '')).toBe(tree)
+  })
+})
+
+describe('filterTreeByIds and filterClusterTreeByIds (This doc)', () => {
+  const codes = [makeCode('A', 'Emotions'), makeCode('B', 'Fear', 'A'), makeCode('C', 'Joy', 'A'), makeCode('D', 'Other')]
+  const tree = buildTree(codes)
+
+  it('keeps the codes in the set and the path leading to them', () => {
+    const kept = filterTreeByIds(tree, new Set(['B']))
+    expect(kept.map((n) => n.id)).toEqual(['A'])
+    expect(kept[0].children.map((n) => n.id)).toEqual(['B'])
+  })
+
+  it('keeps a cluster holding a code in the set, an empty one, and one asked for', () => {
+    const clusters = buildClusterTree([
+      makeCategory('pet1', 'Theme of this case', { codeIds: ['A'] }),
+      makeCategory('pet2', 'Theme of another case', { codeIds: ['D'] }),
+      makeCategory('empty', 'Just created'),
+      makeCategory('quotes', 'Quotes only', { codeIds: ['D'] })
+    ])
+    const kept = filterClusterTreeByIds(clusters, tree, new Set(['C']), new Set(['quotes']))
+    expect(kept.map((n) => n.id)).toEqual(['pet1', 'empty', 'quotes'])
   })
 })

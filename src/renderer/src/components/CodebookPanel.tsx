@@ -4,7 +4,15 @@ import { useProjectStore } from '../store/projectStore'
 import { useWorkspaceUiStore } from '../store/workspaceUiStore'
 import { buildClusterTree, DRAG_KIND_MIME, SOURCE_CLUSTER_MIME } from '../lib/clusterTree'
 import type { ClusterTreeNode } from '../lib/clusterTree'
-import { buildTree, filterClusterTree, filterTreeByQuery, findTreeNode, pruneClaimed } from '../lib/codebookTree'
+import {
+  buildTree,
+  filterClusterTree,
+  filterClusterTreeByIds,
+  filterTreeByIds,
+  filterTreeByQuery,
+  findTreeNode,
+  pruneClaimed
+} from '../lib/codebookTree'
 import type { TreeNode } from '../lib/codebookTree'
 import type { CategoryKind, CodeNode, TagKind } from '@shared/types'
 import ClusterRowShell from './ClusterRowShell'
@@ -52,10 +60,35 @@ function CodebookPanel(): JSX.Element {
   const [newClusterKind, setNewClusterKind] = useState<CategoryKind>('theme')
   const [isRootDragOver, setIsRootDragOver] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
+  // "This doc" narrows the codebook to the open document — the codes used
+  // in it, and the clusters holding them — so a case's own codes can be
+  // worked on without the others' (IPA's experiential statements, one
+  // participant at a time). Codes used nowhere yet stay in view: one just
+  // created must not disappear.
+  const [scope, setScope] = useState<'all' | 'document'>('all')
+  const selectedDocumentId = useWorkspaceUiStore((s) => s.selectedDocumentId)
 
   const codes = useMemo(() => data?.codes ?? [], [data])
   const clusters = useMemo(() => data?.categories ?? [], [data])
   const normalizedQuery = searchQuery.trim().toLowerCase()
+
+  const documentScope = useMemo(() => {
+    if (scope !== 'document' || !data || !selectedDocumentId) return null
+    const segmentDocument = new Map(data.segments.map((seg) => [seg.id, seg.documentId]))
+    const usedHere = new Set<string>()
+    const usedAnywhere = new Set<string>()
+    for (const coding of data.codings) {
+      usedAnywhere.add(coding.codeId)
+      if (segmentDocument.get(coding.segmentId) === selectedDocumentId) usedHere.add(coding.codeId)
+    }
+    const codeIds = new Set(data.codes.filter((c) => usedHere.has(c.id) || !usedAnywhere.has(c.id)).map((c) => c.id))
+    const clusterIds = new Set(
+      data.categories
+        .filter((c) => c.segmentIds.some((id) => segmentDocument.get(id) === selectedDocumentId))
+        .map((c) => c.id)
+    )
+    return { codeIds, clusterIds }
+  }, [scope, data, selectedDocumentId])
 
   // The full natural code hierarchy, kept around (unpruned) as a lookup
   // table for cluster rows to pull a member's own subtree from — a code
@@ -65,12 +98,16 @@ function CodebookPanel(): JSX.Element {
   const claimedCodeIds = useMemo(() => new Set(clusters.flatMap((c) => c.codeIds)), [clusters])
   const visibleCodeRoots = useMemo(() => {
     const pruned = pruneClaimed(fullCodeTree, claimedCodeIds)
-    return filterTreeByQuery(pruned, normalizedQuery)
-  }, [fullCodeTree, claimedCodeIds, normalizedQuery])
+    const scoped = documentScope ? filterTreeByIds(pruned, documentScope.codeIds) : pruned
+    return filterTreeByQuery(scoped, normalizedQuery)
+  }, [fullCodeTree, claimedCodeIds, normalizedQuery, documentScope])
   const clusterTree = useMemo(() => {
     const tree = buildClusterTree(clusters)
-    return filterClusterTree(tree, fullCodeTree, normalizedQuery)
-  }, [clusters, fullCodeTree, normalizedQuery])
+    const scoped = documentScope
+      ? filterClusterTreeByIds(tree, fullCodeTree, documentScope.codeIds, documentScope.clusterIds)
+      : tree
+    return filterClusterTree(scoped, fullCodeTree, normalizedQuery)
+  }, [clusters, fullCodeTree, normalizedQuery, documentScope])
 
   // One combined, chronologically-ordered tree: clusters and un-clustered
   // root codes as siblings, exactly like the user asked for — a cluster is
@@ -186,13 +223,30 @@ function CodebookPanel(): JSX.Element {
         </button>
       </div>
 
-      <div className="border-b border-slate-200 p-2">
+      <div className="flex items-center gap-2 border-b border-slate-200 p-2 text-xs text-slate-500">
         <input
-          className="w-full rounded border border-slate-300 px-2 py-1 text-xs"
+          className="min-w-0 flex-1 rounded border border-slate-300 px-2 py-1 text-xs"
           placeholder="Filter codes/clusters…"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
         />
+        <span className="flex flex-shrink-0 overflow-hidden rounded border border-slate-300">
+          <button
+            className={`px-1.5 py-0.5 ${scope === 'document' ? 'bg-slate-700 text-white' : 'hover:bg-slate-100'} disabled:opacity-40`}
+            title="Only the codes used in the open document (and those not used yet), with the clusters holding them"
+            disabled={!selectedDocumentId}
+            onClick={() => setScope('document')}
+          >
+            This doc
+          </button>
+          <button
+            className={`px-1.5 py-0.5 ${scope === 'all' ? 'bg-slate-700 text-white' : 'hover:bg-slate-100'}`}
+            title="Every code in the project"
+            onClick={() => setScope('all')}
+          >
+            All
+          </button>
+        </span>
       </div>
 
       <div
@@ -206,7 +260,11 @@ function CodebookPanel(): JSX.Element {
       >
         {mergedRoots.length === 0 && (
           <p className="p-3 text-center text-sm text-slate-400">
-            {normalizedQuery ? 'Nothing matches that filter.' : 'No codes or clusters yet.'}
+            {normalizedQuery
+              ? 'Nothing matches that filter.'
+              : documentScope
+                ? 'No codes used in this document yet.'
+                : 'No codes or clusters yet.'}
           </p>
         )}
         {mergedRoots.length > 0 && !normalizedQuery && (
@@ -227,6 +285,7 @@ function CodebookPanel(): JSX.Element {
               fullCodeTree={fullCodeTree}
               claimedCodeIds={claimedCodeIds}
               searchQuery={normalizedQuery}
+              scopeCodeIds={documentScope?.codeIds ?? null}
             />
           )
         )}
@@ -485,6 +544,9 @@ interface ClusterRowProps {
    * something inside it) already matched (see filterClusterTree), so this
    * just narrows which of ITS OWN member codes show. */
   searchQuery: string
+  /** With "This doc": the codes to show (used in the open document, or
+   * nowhere yet) — null shows them all. */
+  scopeCodeIds: Set<string> | null
 }
 
 /** A cluster, shown as just another row in the same tree as codes — this
@@ -496,7 +558,15 @@ interface ClusterRowProps {
  * The row chrome itself (color swatch, name edit, drag/drop) is shared
  * with the notes tab's equivalent row via ClusterRowShell — this wrapper's
  * job is just computing which codes belong here. */
-function ClusterRow({ node, depth, codes, fullCodeTree, claimedCodeIds, searchQuery }: ClusterRowProps): JSX.Element {
+function ClusterRow({
+  node,
+  depth,
+  codes,
+  fullCodeTree,
+  claimedCodeIds,
+  searchQuery,
+  scopeCodeIds
+}: ClusterRowProps): JSX.Element {
   const addCodeToCategory = useProjectStore((s) => s.addCodeToCategoryAndReflowBoard)
   const removeCodeFromCategory = useProjectStore((s) => s.removeCodeFromCategoryAndReflowBoard)
 
@@ -522,8 +592,8 @@ function ClusterRow({ node, depth, codes, fullCodeTree, claimedCodeIds, searchQu
       const found = findTreeNode(fullCodeTree, id)
       if (found) out.push({ ...found, children: pruneClaimed(found.children, claimedCodeIds) })
     }
-    return filterTreeByQuery(out, effectiveChildQuery)
-  }, [node.codeIds, fullCodeTree, claimedCodeIds, effectiveChildQuery])
+    return filterTreeByQuery(scopeCodeIds ? filterTreeByIds(out, scopeCodeIds) : out, effectiveChildQuery)
+  }, [node.codeIds, fullCodeTree, claimedCodeIds, effectiveChildQuery, scopeCodeIds])
   const otherMemberCount = node.noteIds.length + node.segmentIds.length
 
   return (
@@ -547,6 +617,7 @@ function ClusterRow({ node, depth, codes, fullCodeTree, claimedCodeIds, searchQu
           fullCodeTree={fullCodeTree}
           claimedCodeIds={claimedCodeIds}
           searchQuery={effectiveChildQuery}
+          scopeCodeIds={scopeCodeIds}
         />
       ))}
       {memberCodeNodes.map((code) => (

@@ -98,3 +98,39 @@ export function filterClusterTree(nodes: ClusterTreeNode[], fullCodeTree: TreeNo
   }
   return result
 }
+
+/** Keeps the nodes whose id is in `ids`, and those with a descendant in it
+ * (pruned down to the path leading there) — the "This doc" view of the
+ * codebook, where `ids` holds the codes used in the open document. */
+export function filterTreeByIds(nodes: TreeNode[], ids: Set<string>): TreeNode[] {
+  const result: TreeNode[] = []
+  for (const node of nodes) {
+    const children = filterTreeByIds(node.children, ids)
+    if (ids.has(node.id) || children.length > 0) result.push({ ...node, children })
+  }
+  return result
+}
+
+/** The same for the cluster tree: a cluster stays if one of its member
+ * codes (or their sub-codes) is in `ids`, if a nested cluster stays, if it
+ * holds a quote from the open document (`keepClusterIds`), or if it holds
+ * nothing at all yet — a personal theme just created must not vanish. */
+export function filterClusterTreeByIds(
+  nodes: ClusterTreeNode[],
+  fullCodeTree: TreeNode[],
+  ids: Set<string>,
+  keepClusterIds: Set<string>
+): ClusterTreeNode[] {
+  const result: ClusterTreeNode[] = []
+  for (const node of nodes) {
+    const children = filterClusterTreeByIds(node.children, fullCodeTree, ids, keepClusterIds)
+    const hasMember = node.codeIds.some((id) => {
+      const found = findTreeNode(fullCodeTree, id)
+      return found ? filterTreeByIds([found], ids).length > 0 : false
+    })
+    const isEmpty =
+      node.codeIds.length === 0 && node.noteIds.length === 0 && node.segmentIds.length === 0 && node.children.length === 0
+    if (hasMember || children.length > 0 || keepClusterIds.has(node.id) || isEmpty) result.push({ ...node, children })
+  }
+  return result
+}

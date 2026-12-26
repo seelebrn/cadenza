@@ -15,7 +15,8 @@ const api: CadenzaApi = {
     restoreBackup: (projectId, fileName) =>
       ipcRenderer.invoke('project:restore-backup', projectId, fileName),
     exportQdpx: (data) => ipcRenderer.invoke('project:export-qdpx', data),
-    importQdpx: () => ipcRenderer.invoke('project:import-qdpx')
+    importQdpx: () => ipcRenderer.invoke('project:import-qdpx'),
+    importLlmCodesDialog: () => ipcRenderer.invoke('project:import-llm-codes')
   },
   app: {
     info: () => ipcRenderer.invoke('app:info'),

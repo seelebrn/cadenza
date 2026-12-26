@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { importLlmCodes, parseLlmCodes, type LlmImportReport } from '@shared/llmCodesImport'
 import { applyMethod as applyMethodOp, ensureInterviewFolders, fileStatementInFolder, type Method } from '@shared/methods'
 import { t } from '../lib/i18n'
 import type { QdpxImportReport } from '@shared/refiQda'
@@ -152,6 +153,9 @@ interface ProjectState {
    * unsaved project. Resolves to what was and wasn't brought in, or null
    * if canceled. */
   importQdpx: () => Promise<QdpxImportReport | null>
+  /** Imports LLM-coded data into the open project (one undo step), or into a
+   * new one of the given method when none is open. */
+  importLlmCodes: (method?: Method) => Promise<LlmImportReport | null>
   /** Apply a change to the current project and (if already saved once) autosave it.
    * Records one undo step per call, UNLESS called from inside withBatch. */
   updateProject: (updater: (data: ProjectData) => ProjectData) => void
@@ -591,6 +595,37 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     try {
       const result = await window.api.project.importQdpx()
       if (!result) return null
+      set({ data: result.data, assets: {}, filePath: null, isDirty: true, error: null, past: [], future: [] })
+      useWorkspaceUiStore.getState().resetForProjectSwitch()
+      return result.report
+    } catch (e) {
+      set({ error: t(`Could not import: ${(e as Error).message}`, `Impossible d'importer : ${(e as Error).message}`) })
+      return null
+    }
+  },
+
+  importLlmCodes: async (method) => {
+    set({ error: null })
+    try {
+      const file = await window.api.project.importLlmCodesDialog()
+      if (!file) return null
+      const parsed = parseLlmCodes(file.raw)
+      if ('error' in parsed) throw new Error(parsed.error)
+      const { payload } = parsed
+      if (get().data) {
+        let report: LlmImportReport | null = null
+        get().updateProject((data) => {
+          const result = importLlmCodes(data, payload)
+          report = result.report
+          // Nothing new (same file again): not an undo step.
+          const r = result.report
+          const added = r.codes + r.documentsCreated + r.segments + r.codings + r.notes
+          return added > 0 ? result.data : data
+        })
+        return report
+      }
+      const empty = await window.api.project.create(payload.study?.trim() || t('LLM coding', 'Codage LLM'), method)
+      const result = importLlmCodes(empty, payload)
       set({ data: result.data, assets: {}, filePath: null, isDirty: true, error: null, past: [], future: [] })
       useWorkspaceUiStore.getState().resetForProjectSwitch()
       return result.report

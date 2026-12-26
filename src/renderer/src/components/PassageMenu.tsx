@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import LlmBadge from './LlmBadge'
 import { useFeatures } from '../lib/methods'
 import { createPortal } from 'react-dom'
 import { useProjectStore } from '../store/projectStore'
@@ -226,6 +227,7 @@ function PassageMenu({
                   }
                 >
                   {code?.name ?? t('(deleted code)', '(code supprimé)')}
+                  {coding.origin === 'llm' && <LlmBadge model={coding.model} />}
                   {elsewhere && <span className="text-slate-400"> {t('(overlapping)', '(chevauchant)')}</span>}
                 </span>
                 {code && (

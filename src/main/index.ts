@@ -178,6 +178,22 @@ function registerProjectHandlers(): void {
     return { data: normalizeProjectData(data), report }
   })
 
+  // Only reads the file: checking and merging it happen in the renderer.
+  ipcMain.handle('project:import-llm-codes', async () => {
+    const result = await dialog.showOpenDialog({
+      title: tr('Import LLM-coded data', 'Importer des données codées par un LLM'),
+      properties: ['openFile'],
+      filters: [{ name: 'JSON', extensions: ['json'] }]
+    })
+    if (result.canceled || result.filePaths.length === 0) return null
+    const text = await readFile(result.filePaths[0], 'utf8')
+    try {
+      return { raw: JSON.parse(text.replace(/^\uFEFF/, '')) as unknown }
+    } catch {
+      throw new Error(tr('This file is not valid JSON', "Ce fichier n'est pas un JSON valide"))
+    }
+  })
+
   ipcMain.handle('project:get-recent', () => getRecentProjects())
 
   ipcMain.handle('app:info', () => ({ version: APP_VERSION, platform: process.platform, arch: process.arch }))

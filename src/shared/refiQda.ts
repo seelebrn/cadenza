@@ -128,6 +128,7 @@ function noteXml(note: NoteRecord, name: string, userGuid: string, sources: Reco
   return node
 }
 
+// The `origin` of codes and codings (human or LLM) is not exported: REFI-QDA has no field for it.
 export function buildQdpx(data: ProjectData, origin: string): QdpxBundle {
   const userGuid = toGuid(`user:${data.id}`)
   const now = new Date().toISOString()

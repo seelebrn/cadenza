@@ -4,6 +4,14 @@ All notable changes to Cadenza are documented here, most recent first. This is t
 short, user-facing version — see `DEVLOG.md` for the full narrated development log
 (what was reported, why each fix happened, and how it was verified).
 
+## [Unreleased]
+
+### Added
+- **Import LLM-coded data.** A JSON file ("llm-codes", see the README) with a codebook and coded
+  passages, from the home screen (as a new project) or the Codes panel (into the open one). Codes
+  and codings proposed by the model carry an *LLM* badge; its justifications become notes. A passage
+  whose words are not found in its document is skipped and listed.
+
 ## [0.13.3] - 2026-12-15
 
 ### Changed

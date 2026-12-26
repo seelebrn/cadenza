@@ -19,6 +19,9 @@ import type { CategoryKind, CodeNode, TagKind } from '@shared/types'
 import ClusterRowShell from './ClusterRowShell'
 import RenameDialog from './RenameDialog'
 import { useT } from '../lib/i18n'
+import LlmBadge from './LlmBadge'
+import LlmImportSummary from './LlmImportSummary'
+import type { LlmImportReport } from '@shared/llmCodesImport'
 import { shortCaseNames } from '../lib/reportBuilders'
 
 const PALETTE = ['#ef4444', '#f97316', '#eab308', '#22c55e', '#14b8a6', '#3b82f6', '#8b5cf6', '#ec4899']
@@ -35,6 +38,8 @@ function CodebookPanel(): JSX.Element {
   const t = useT()
   const data = useProjectStore((s) => s.data)
   const addCode = useProjectStore((s) => s.addCode)
+  const importLlmCodes = useProjectStore((s) => s.importLlmCodes)
+  const [llmReport, setLlmReport] = useState<LlmImportReport | null>(null)
   const reparentCode = useProjectStore((s) => s.reparentCode)
   const applyCodeToSelection = useProjectStore((s) => s.applyCodeToSelection)
   const createCategory = useProjectStore((s) => s.createCategory)
@@ -201,6 +206,20 @@ function CodebookPanel(): JSX.Element {
           </button>
         </div>
       )}
+
+      <div className="border-b border-slate-200 px-3 py-1.5 text-right">
+        <button
+          className="text-xs text-slate-500 hover:underline"
+          onClick={() => void importLlmCodes().then(setLlmReport)}
+        >
+          {t('Import LLM-coded data (.json)', 'Importer des données codées par un LLM (.json)')}
+        </button>
+        {llmReport && (
+          <div className="mt-1 text-left">
+            <LlmImportSummary report={llmReport} onClose={() => setLlmReport(null)} />
+          </div>
+        )}
+      </div>
 
       <div className="flex gap-2 border-b border-slate-200 p-3">
         <select
@@ -456,6 +475,7 @@ function CodeRow({ node, depth, allCodes, sourceClusterId }: CodeRowProps): JSX.
           >
             {node.name}
           </button>
+          {node.origin === 'llm' && <LlmBadge />}
           {isEditingName && (
             <RenameDialog
               title={t('Rename code', 'Renommer le code')}
@@ -723,6 +743,7 @@ function InspectedCodings(): JSX.Element | null {
                 style={{ backgroundColor: code?.color ?? '#999' }}
               />
               {code?.name ?? t('(deleted code)', '(code supprimé)')}
+              {coding.origin === 'llm' && <LlmBadge model={coding.model} />}
             </span>
             <button className="flex-shrink-0 text-red-500 hover:underline" onClick={() => removeCoding(coding.id)}>
               {t('Remove', 'Retirer')}

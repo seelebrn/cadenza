@@ -58,6 +58,9 @@ export interface CadenzaApi {
     /** Opens a .qdpx from another tool as a new, unsaved project (the next
      * save goes through Save As). Null = user canceled. */
     importQdpx: () => Promise<{ data: ProjectData; report: QdpxImportReport } | null>
+    /** Picks an "llm-codes" JSON file and returns its parsed content, not yet
+     * checked (see shared/llmCodesImport.ts). Null = user canceled. */
+    importLlmCodesDialog: () => Promise<{ raw: unknown } | null>
   }
   app: {
     /** The running build, for feedback reports. */

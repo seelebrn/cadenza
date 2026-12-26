@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import LlmBadge from './LlmBadge'
 import type { ReactNode } from 'react'
 import { useProjectStore } from '../store/projectStore'
 import { useWorkspaceUiStore } from '../store/workspaceUiStore'
@@ -428,6 +429,9 @@ function RetrievalView(): JSX.Element | null {
                               style={{ backgroundColor: code?.color ?? '#999' }}
                             />
                             {code?.name ?? '?'}
+                            {data.codings.some((c) => c.segmentId === r.segment.id && c.codeId === id && c.origin === 'llm') && (
+                              <LlmBadge />
+                            )}
                           </span>
                         )
                       })}

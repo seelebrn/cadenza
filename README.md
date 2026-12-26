@@ -357,6 +357,18 @@ between clusters and one-click tree or radial layouts — useful for building a 
   clusters (as categories, with their nesting) travel; boards and cluster links are Cadenza-only
   and stay behind.
 
+## Importing codes from a language model
+
+*Import LLM-coded data (.json)* reads a codebook and coded passages produced outside Cadenza, for
+instance by a local model. See `resources/sample-projects/llm-codes-example.json` for an example.
+
+- Required: `format: "llm-codes"`, `version: 1`, `codes[]` (`id`, `name`), `documents[]` (`id`,
+  `title`), `segments[]` (`doc_id`, `text`, `code_ids`).
+- Optional: `model`, `study`, `codes[].color` / `definition` / `parent_id`, `documents[].text`,
+  `segments[].order` / `justification`. Other fields of a document become case attributes.
+- Without `documents[].text`, a document is rebuilt from its segments, one per paragraph. A
+  document with the same title as one in the project is matched and left unchanged.
+
 ## Development
 
 Cadenza is built with Electron, React and TypeScript.

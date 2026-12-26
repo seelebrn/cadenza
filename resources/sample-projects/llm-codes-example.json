@@ -1,0 +1,21 @@
+{
+  "format": "llm-codes",
+  "version": 1,
+  "study": "Exemple – épuisement professionnel (fictif)",
+  "model": "mistral-small-3.2",
+  "codes": [
+    { "id": "C001", "name": "rupture entre le soi professionnel et le soi intime", "color": "#E69F00" },
+    { "id": "C002", "name": "corps comme signal d'alarme ignoré", "color": "#009E73" }
+  ],
+  "documents": [{ "id": "DOC001", "title": "Témoignage A", "author": "anon_1", "date": "2026-03-04" }],
+  "segments": [
+    {
+      "id": "DOC001_S01",
+      "doc_id": "DOC001",
+      "order": 1,
+      "text": "Pendant des années j'ai fonctionné à plein régime sans écouter mon corps.",
+      "code_ids": ["C001", "C002"],
+      "justification": "Dissociation entre identité professionnelle et signal corporel"
+    }
+  ]
+}

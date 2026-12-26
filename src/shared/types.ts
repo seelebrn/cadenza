@@ -22,6 +22,9 @@ export type SerializedAssets = Record<string, Uint8Array>
  * (hierarchy, color, merge, regrouping), different analytic intent. */
 export type TagKind = 'code' | 'item'
 
+/** Who made a code or a coding. Absent means a person. */
+export type Origin = 'human' | 'llm'
+
 export interface CodeNode {
   id: string
   kind: TagKind
@@ -30,6 +33,7 @@ export interface CodeNode {
   definition: string
   parentId: string | null
   createdAt: ISODateString
+  origin?: Origin
 }
 
 export type SourceFormat = 'docx' | 'odt' | 'txt' | 'pdf' | 'xlsx' | 'manual'
@@ -70,6 +74,9 @@ export interface Coding {
   segmentId: string
   codeId: string
   createdAt: ISODateString
+  origin?: Origin
+  /** The model that proposed it, when origin is 'llm'. */
+  model?: string
 }
 
 export type NoteAttachment =

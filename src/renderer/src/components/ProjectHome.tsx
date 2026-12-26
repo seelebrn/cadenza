@@ -3,6 +3,8 @@ import { useProjectStore } from '../store/projectStore'
 import FeedbackLink from './FeedbackLink'
 import type { QdpxImportReport } from '@shared/refiQda'
 import LanguageSwitch from './LanguageSwitch'
+import LlmImportSummary from './LlmImportSummary'
+import type { LlmImportReport } from '@shared/llmCodesImport'
 import { METHODS, type Method } from '@shared/methods'
 import { methodHint, methodLabel, methodShortLabel } from '../lib/methods'
 import { plural, useLanguage, useT } from '../lib/i18n'
@@ -19,6 +21,8 @@ function ProjectHome(): JSX.Element {
   const removeRecent = useProjectStore((s) => s.removeRecent)
   const openExample = useProjectStore((s) => s.openExample)
   const importQdpx = useProjectStore((s) => s.importQdpx)
+  const importLlmCodes = useProjectStore((s) => s.importLlmCodes)
+  const [llmReport, setLlmReport] = useState<LlmImportReport | null>(null)
   const [importReport, setImportReport] = useState<QdpxImportReport | null>(null)
   // The method the new project is set up for: it decides which tools show.
   const [method, setMethod] = useState<Method>('thematic')
@@ -137,6 +141,18 @@ function ProjectHome(): JSX.Element {
           )}
         </div>
       )}
+
+      {/* IPA works without codes: an imported codebook would not show there. */}
+      <p className="-mt-4 text-sm text-slate-500">
+        {t('Coded by a language model?', 'Un corpus codé par un LLM ?')}{' '}
+        <button
+          className="font-medium text-slate-700 underline hover:text-slate-900"
+          onClick={() => void importLlmCodes(method === 'ipa' ? 'thematic' : method).then(setLlmReport)}
+        >
+          {t('Import LLM-coded data (.json)', 'Importer des données codées par un LLM (.json)')}
+        </button>
+      </p>
+      {llmReport && <LlmImportSummary report={llmReport} onClose={() => setLlmReport(null)} />}
 
       <div>
         <h2 className="mb-2 text-sm font-medium text-slate-500">{t('Recent projects', 'Projets récents')}</h2>
